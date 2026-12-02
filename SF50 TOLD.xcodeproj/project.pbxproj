@@ -1809,7 +1809,7 @@
 			repositoryURL = "https://github.com/weichsel/ZIPFoundation";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 0.9.20;
+				minimumVersion = 0.9.21;
 			};
 		};
 		0171E9752F2C57DD006457E2 /* XCRemoteSwiftPackageReference "StreamingLZMA" */ = {
@@ -1881,7 +1881,7 @@
 			repositoryURL = "https://github.com/apple/swift-log.git";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 1.16.2;
+				minimumVersion = 1.17.2;
 			};
 		};
 		2B974702697D0A548EC62991 /* XCRemoteSwiftPackageReference "NavData" */ = {
@@ -1905,7 +1905,7 @@
 			repositoryURL = "https://github.com/SF50-TOLD/SF50-Performance.git";
 			requirement = {
 				kind = exactVersion;
-				version = 2.0.0;
+				version = 2.0.1;
 			};
 		};
 		A0265BD12B874F4A917707F3 /* XCRemoteSwiftPackageReference "sentry-cocoa" */ = {
@@ -1913,7 +1913,7 @@
 			repositoryURL = "https://github.com/getsentry/sentry-cocoa/";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 9.32.0;
+				minimumVersion = 9.36.0;
 			};
 			traits = (
 			);
