@@ -74,6 +74,7 @@ extension PreviewRecording {
     app.tapTab("Landing")
     app.enterLoad(payload: Self.payload, fuel: Self.landingFuel)
     app.selectAspen(runway: "15")
+    loadLandingMap()
     app.scrollToTop()
 
     app.tapTab("Takeoff")
@@ -92,6 +93,14 @@ extension PreviewRecording {
       verifying: false,
       doneButtonIdentifier: XCUIElement.numericFieldDoneButton
     )
+  }
+
+  /// Opens the landing map and goes back, so its satellite imagery is cached before the map scene
+  /// films it.
+  private func loadLandingMap() {
+    bringOnScreen(app.buttons["showLandingMapButton"]).forceTap()
+    Thread.sleep(forTimeInterval: Self.mapSettle)
+    app.goBack()
   }
 
   /// Brings an element on screen between kept stretches, where the scrolling is never seen.

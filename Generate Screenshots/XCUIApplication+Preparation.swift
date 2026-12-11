@@ -6,11 +6,11 @@ import XCUITestKit
 @MainActor
 extension XCUIApplication {
 
-  /// KASE's NASR record ID (its FAA site number). Seeding it as a favorite lets the flow select
-  /// Aspen from the Favorites tab instead of searching for it: the search keyboard and search bar
-  /// orphan themselves over the popped-to form on iOS 26 under a fresh run's load and block the
-  /// runway picker.
-  static let aspenRecordID = "02517.*A"
+  /// KASE's NASR record ID (its FAA site number, prefixed with its data source). Seeding it as a
+  /// favorite lets the flow select Aspen from the Favorites tab instead of searching for it: the
+  /// search keyboard and search bar orphan themselves over the popped-to form on iOS 26 under a
+  /// fresh run's load and block the runway picker.
+  static let aspenRecordID = "FAA:02517.*A"
 
   /// Room, in points, left between the terrain chart and the bars around it when it is scrolled
   /// into full view: enough above it for the weather pills, and a little below it.
@@ -62,8 +62,10 @@ extension XCUIApplication {
         "Payload field should appear after airport data download completes"
       )
     } else {
+      // The loader may already be running without asking, in which case it can take as long as a
+      // download the button starts.
       XCTAssertTrue(
-        textFields["payloadField"].waitForExistence(timeout: 10),
+        textFields["payloadField"].waitForExistence(timeout: 3600),
         "Payload field should appear"
       )
     }
