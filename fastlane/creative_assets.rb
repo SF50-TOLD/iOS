@@ -5,15 +5,12 @@
 
 CREATIVE_ASSETS_PATH = File.expand_path("creative_assets", __dir__)
 
-# promokit's `creative_assets.json` with each path made absolute, which is exactly what deliver's
-# `creative_assets` option takes.
+# promokit's `creative_assets.json`, which is exactly what deliver's `creative_assets` option takes.
 def creative_asset_placements
   listing = File.join(CREATIVE_ASSETS_PATH, "creative_assets.json")
   UI.user_error!("No #{listing}; run the creative_assets lane first.") unless File.exist?(listing)
 
-  JSON.parse(File.read(listing)).map do |entry|
-    entry.merge("path" => File.join(CREATIVE_ASSETS_PATH, entry["path"]))
-  end
+  JSON.parse(File.read(listing))
 end
 
 platform :ios do
