@@ -1,13 +1,15 @@
-import XCTest
+import Foundation
+import Testing
+import XCUIAutomation
 import XCUITestKit
 
 final class RunwayMapPage: BasePage {
 
-  func isDisplayed(runway: String) -> Bool {
-    app.navigationBars["Runway \(runway)"].wait(timeout: 5)
+  func isDisplayed(runway: String) async -> Bool {
+    await app.navigationBars["Runway \(runway)"].wait(timeout: 5)
   }
 
-  func goBack() {
-    tapBackButton()
+  func goBack() async {
+    await tapBackButton()
   }
 }

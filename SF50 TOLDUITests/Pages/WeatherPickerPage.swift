@@ -1,4 +1,6 @@
-import XCTest
+import Foundation
+import Testing
+import XCUIAutomation
 import XCUITestKit
 
 final class WeatherPickerPage: BasePage {
@@ -17,37 +19,45 @@ final class WeatherPickerPage: BasePage {
   /// ``WeatherPicker`` hides the customize form behind a loading indicator until
   /// the weather fetch settles; that fetch can stall under simulator network
   /// conditions, so cancel it to surface the fields the tests drive.
-  func dismissInProgressLoad() {
+  func dismissInProgressLoad() async {
     if windDirectionField.exists { return }
     let cancelButton = app.buttons["cancelWeatherUpdateButton"]
-    if cancelButton.wait(timeout: ScaledTimeouts.scaled(3)) {
+    if await cancelButton.wait(timeout: ScaledTimeouts.scaled(3)) {
       cancelButton.forceTap()
     }
-    _ = windDirectionField.wait(timeout: ScaledTimeouts.scaled(10))
+    _ = await windDirectionField.wait(timeout: ScaledTimeouts.scaled(10))
   }
 
-  func setWindDirection(_ value: String) {
-    let field = scrollToElement(windDirectionField)
-    XCTAssertNotNil(field, "Wind direction field should be accessible")
-    field!.enter(value, app: app)
+  func setWindDirection(_ value: String) async throws {
+    let field = try #require(
+      await scrollToElement(windDirectionField),
+      "Wind direction field should be accessible"
+    )
+    await field.enter(value, app: app)
   }
 
-  func setWindSpeed(_ value: String) {
-    let field = scrollToElement(windSpeedField)
-    XCTAssertNotNil(field, "Wind speed field should be accessible")
-    field!.enter(value, app: app)
+  func setWindSpeed(_ value: String) async throws {
+    let field = try #require(
+      await scrollToElement(windSpeedField),
+      "Wind speed field should be accessible"
+    )
+    await field.enter(value, app: app)
   }
 
-  func setTemperature(_ value: String) {
-    let field = scrollToElement(tempField)
-    XCTAssertNotNil(field, "Temperature field should be accessible")
-    field!.enter(value, app: app)
+  func setTemperature(_ value: String) async throws {
+    let field = try #require(
+      await scrollToElement(tempField),
+      "Temperature field should be accessible"
+    )
+    await field.enter(value, app: app)
   }
 
-  func setAltimeter(_ value: String) {
-    let field = scrollToElement(altimeterField)
-    XCTAssertNotNil(field, "Altimeter field should be accessible")
-    field!.enter(value, app: app)
+  func setAltimeter(_ value: String) async throws {
+    let field = try #require(
+      await scrollToElement(altimeterField),
+      "Altimeter field should be accessible"
+    )
+    await field.enter(value, app: app)
   }
 
   func setWeather(
@@ -55,15 +65,15 @@ final class WeatherPickerPage: BasePage {
     windSpeed: String,
     temperature: String,
     altimeter: String
-  ) {
-    setWindDirection(windDirection)
-    setWindSpeed(windSpeed)
-    setTemperature(temperature)
-    setAltimeter(altimeter)
+  ) async throws {
+    try await setWindDirection(windDirection)
+    try await setWindSpeed(windSpeed)
+    try await setTemperature(temperature)
+    try await setAltimeter(altimeter)
   }
 
-  func goBack() {
-    dismissKeyboard()
-    tapBackButton()
+  func goBack() async {
+    await dismissKeyboard()
+    await tapBackButton()
   }
 }

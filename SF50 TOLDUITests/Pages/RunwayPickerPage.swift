@@ -1,14 +1,13 @@
-import XCTest
+import Foundation
+import Testing
+import XCUIAutomation
 import XCUITestKit
 
 final class RunwayPickerPage: BasePage {
 
-  func selectRunway(_ runway: String) {
+  func selectRunway(_ runway: String) async throws {
     let row = app.buttons["runwayRow-\(runway)"].firstMatch
-    XCTAssertTrue(
-      row.wait(timeout: 2),
-      "Runway \(runway) should appear"
-    )
+    try #require(await row.wait(timeout: 2), "Runway \(runway) should appear")
     forceTap(row)
   }
 

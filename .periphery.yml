@@ -19,7 +19,7 @@ retain_public: false
 retain_assign_only_properties: true
 report_exclude:
   - "**/Preview Content/**"
-  # XCUITest Page Object infrastructure. exclude_tests only drops unit-test
+  # UI-test page object infrastructure. exclude_tests only drops unit-test
   # bundles, not ui-testing bundles, so these helpers are filtered cosmetically.
   - "**/SF50 TOLDUITests/**"
   - "**/Generate Screenshots/**"

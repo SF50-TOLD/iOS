@@ -15,12 +15,12 @@
   },
   "takes": {
     "aspen": {
-      "test": "Generate Screenshots/PreviewRecording/testRecordPreview",
+      "test": "Generate Screenshots/`Preview recording`/`records the preview`()",
       "device": "iPhone 18 Pro Max"
     }
   },
   "stills": {
-    "test": "Generate Screenshots/StoreScreenshots/testCaptureStills",
+    "test": "Generate Screenshots/`Store screenshots`/`captures the stills`()",
     "devices": [
       "iPhone 18 Pro Max",
       "iPad Pro 13-inch (M5)",

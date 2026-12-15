@@ -1,4 +1,5 @@
-import XCTest
+import Foundation
+import XCUIAutomation
 import XCUITestKit
 
 class BasePage {
@@ -17,8 +18,8 @@ class BasePage {
   /// Nudge content so an element sits clear of the iOS 26 Liquid Glass bars,
   /// whose translucent nav/tab bars report an underlapping element as
   /// `isHittable` yet swallow taps that land on them.
-  func ensureHittable(_ element: XCUIElement) {
-    app.scrollIntoSafeBand(element)
+  func ensureHittable(_ element: XCUIElement) async {
+    await app.scrollIntoSafeBand(element)
   }
 
   func extractNumericValue(from text: String) -> Double? {
@@ -37,10 +38,10 @@ class BasePage {
   }
 
   @discardableResult
-  func scrollToElement(_ element: XCUIElement) -> XCUIElement? {
+  func scrollToElement(_ element: XCUIElement) async -> XCUIElement? {
     // If already visible, return immediately
-    if element.wait(timeout: 5) && element.isVisible {
-      ensureHittable(element)
+    if await element.wait(timeout: 5), element.isVisible {
+      await ensureHittable(element)
       return element
     }
 
@@ -62,7 +63,7 @@ class BasePage {
       for direction in [(from: 0.8, to: 0.2), (from: 0.2, to: 0.8)] {
         for _ in 0..<12 {
           if element.exists && element.isVisible {
-            ensureHittable(element)
+            await ensureHittable(element)
             return element
           }
           let start = container.coordinate(
@@ -76,13 +77,13 @@ class BasePage {
       }
 
       if element.exists, element.isVisible {
-        ensureHittable(element)
+        await ensureHittable(element)
         return element
       }
     }
 
     if element.exists {
-      ensureHittable(element)
+      await ensureHittable(element)
       return element
     }
     return nil
@@ -90,42 +91,31 @@ class BasePage {
 
   /// Taps the back button, which the iPhone Duo's outer display moves out of the navigation bar
   /// and into a rail beside the content.
-  func tapBackButton() {
+  func tapBackButton() async {
     let button = app.buttons["BackButton"].firstMatch
-    _ = button.waitUntilHittable()
+    await button.waitUntilHittable()
     forceTap(button)
   }
 
   /// Tap an element until it reports selected, retrying a dropped tap. On iOS 26
   /// the first tap on a Liquid Glass segmented control or tab bar can be absorbed
   /// by an animating overlay, silently leaving the previous selection in place.
-  func tapUntilSelected(_ element: XCUIElement, attempts: Int = 6) {
+  func tapUntilSelected(_ element: XCUIElement, attempts: Int = 6) async {
     for _ in 0..<attempts {
       if element.isSelected { return }
       forceTap(element)
       if element.isSelected { return }
-      _ = XCTWaiter().wait(
-        for: [
-          XCTNSPredicateExpectation(
-            predicate: NSPredicate(format: "isSelected == true"),
-            object: element
-          )
-        ],
-        timeout: 2
-      )
+      _ = await element.waitFor(NSPredicate(format: "isSelected == true"), timeout: 2)
     }
   }
 
-  /// Polls an element's label until it differs from the given value, then returns the new label.
+  /// Waits for an element's label to differ from the given value, then returns the current label.
   func waitForLabelChange(
     _ element: XCUIElement,
     from previousLabel: String,
     timeout: TimeInterval = 3
-  ) -> String {
-    let deadline = Date().addingTimeInterval(timeout)
-    while element.label == previousLabel && Date() < deadline {
-      Thread.sleep(forTimeInterval: 0.2)
-    }
+  ) async -> String {
+    _ = await element.waitFor(NSPredicate(format: "label != %@", previousLabel), timeout: timeout)
     return element.label
   }
 
@@ -134,21 +124,21 @@ class BasePage {
     of element: XCUIElement,
     toContain text: String,
     timeout: TimeInterval = 10
-  ) -> String {
+  ) async -> String {
     let deadline = Date().addingTimeInterval(timeout)
     while Date() < deadline {
-      let label = scrollToElement(element)?.label ?? ""
+      let label = await scrollToElement(element)?.label ?? ""
       if label.contains(text) { return label }
-      Thread.sleep(forTimeInterval: 0.2)
+      try? await Task.sleep(for: .milliseconds(200))
     }
-    return scrollToElement(element)?.label ?? ""
+    return await scrollToElement(element)?.label ?? ""
   }
 
-  func clearAndType(_ element: XCUIElement, _ text: String) {
-    element.enter(text, app: app)
+  func clearAndType(_ element: XCUIElement, _ text: String) async {
+    await element.enter(text, app: app)
   }
 
-  func dismissKeyboard() {
-    app.dismissKeyboardStable(doneButtonIdentifier: XCUIElement.numericFieldDoneButton)
+  func dismissKeyboard() async {
+    await app.dismissKeyboardStable(doneButtonIdentifier: XCUIElement.numericFieldDoneButton)
   }
 }

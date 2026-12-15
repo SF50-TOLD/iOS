@@ -1,4 +1,6 @@
-import XCTest
+import Foundation
+import Testing
+import XCUIAutomation
 import XCUITestKit
 
 final class ReportViewerPage: BasePage {
@@ -10,21 +12,21 @@ final class ReportViewerPage: BasePage {
     super.init(app: app)
   }
 
-  func isDisplayed() -> Bool {
-    app.navigationBars[title].wait(timeout: 10)
+  func isDisplayed() async -> Bool {
+    await app.navigationBars[title].wait(timeout: 10)
   }
 
   /// Whether the report itself rendered, rather than just the sheet around it.
   ///
   /// The navigation bar appears whether or not the web view drew anything, so this looks for a
   /// heading from inside the document.
-  func showsReportContent() -> Bool {
-    app.webViews.staticTexts["Available Runways"].wait(timeout: 15)
+  func showsReportContent() async -> Bool {
+    await app.webViews.staticTexts["Available Runways"].wait(timeout: 15)
   }
 
-  func dismiss() {
+  func dismiss() throws {
     let closeButton = app.buttons["closeReportButton"]
-    XCTAssertTrue(closeButton.exists, "Close button should be present in report viewer")
+    try #require(closeButton.exists, "Close button should be present in report viewer")
     forceTap(closeButton)
   }
 }

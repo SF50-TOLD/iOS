@@ -1,4 +1,6 @@
-import XCTest
+import Foundation
+import Testing
+import XCUIAutomation
 import XCUITestKit
 
 final class UnitsSettingsPage: BasePage {
@@ -17,42 +19,50 @@ final class UnitsSettingsPage: BasePage {
   // MARK: - Queries
 
   var weightPickerLabel: String {
-    scrollToElement(weightPicker)?.label ?? ""
+    get async {
+      await scrollToElement(weightPicker)?.label ?? ""
+    }
   }
   var temperaturePickerLabel: String {
-    scrollToElement(temperaturePicker)?.label ?? ""
+    get async {
+      await scrollToElement(temperaturePicker)?.label ?? ""
+    }
   }
   var pressurePickerLabel: String {
-    scrollToElement(pressurePicker)?.label ?? ""
+    get async {
+      await scrollToElement(pressurePicker)?.label ?? ""
+    }
   }
   var fuelVolumePickerLabel: String {
-    scrollToElement(fuelVolumePicker)?.label ?? ""
+    get async {
+      await scrollToElement(fuelVolumePicker)?.label ?? ""
+    }
   }
 
   // MARK: - Actions
 
-  func selectWeight(_ unit: String) {
-    select(unit, in: weightPicker)
+  func selectWeight(_ unit: String) async throws {
+    try await select(unit, in: weightPicker)
   }
 
-  func selectFuelVolume(_ unit: String) {
-    select(unit, in: fuelVolumePicker)
+  func selectFuelVolume(_ unit: String) async throws {
+    try await select(unit, in: fuelVolumePicker)
   }
 
-  func selectTemperature(_ unit: String) {
-    select(unit, in: temperaturePicker)
+  func selectTemperature(_ unit: String) async throws {
+    try await select(unit, in: temperaturePicker)
   }
 
-  func selectPressure(_ unit: String) {
-    select(unit, in: pressurePicker)
+  func selectPressure(_ unit: String) async throws {
+    try await select(unit, in: pressurePicker)
   }
 
-  func selectFuelDensity(_ unit: String) {
-    select(unit, in: app.buttons["fuelDensityUnitPicker"])
+  func selectFuelDensity(_ unit: String) async throws {
+    try await select(unit, in: app.buttons["fuelDensityUnitPicker"])
   }
 
-  func goBack() {
-    tapBackButton()
+  func goBack() async {
+    await tapBackButton()
   }
 
   /// Reveal `picker`, open its menu, and choose `unit`.
@@ -60,17 +70,17 @@ final class UnitsSettingsPage: BasePage {
   /// Opening a `MenuPickerStyle` picker is a single tap that iPad/Liquid Glass
   /// can drop, leaving the menu closed; escalate the tap until the option
   /// appears before selecting it.
-  private func select(_ unit: String, in picker: XCUIElement) {
-    guard let picker = scrollToElement(picker) else {
-      XCTFail("Unit picker should be reachable")
+  private func select(_ unit: String, in picker: XCUIElement) async throws {
+    guard let picker = await scrollToElement(picker) else {
+      Issue.record("Unit picker should be reachable")
       return
     }
     let option = app.buttons[unit]
-    let opened = picker.tap(
+    let opened = await picker.tap(
       untilExists: option,
       using: XCUIElement.TapStrategy.escalating
     )
-    XCTAssertTrue(opened, "Unit option \"\(unit)\" should appear after opening the picker")
+    try #require(opened, "Unit option \"\(unit)\" should appear after opening the picker")
     forceTap(option)
   }
 }

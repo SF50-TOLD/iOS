@@ -1,4 +1,6 @@
-import XCTest
+import Foundation
+import Testing
+import XCUIAutomation
 
 final class LandingAdjustmentsPage: BasePage {
 
@@ -10,7 +12,7 @@ final class LandingAdjustmentsPage: BasePage {
     app.staticTexts["Total Distance"].exists
   }
 
-  func goBack() {
-    tapBackButton()
+  func goBack() async {
+    await tapBackButton()
   }
 }

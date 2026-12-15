@@ -1,4 +1,6 @@
-import XCTest
+import Foundation
+import Testing
+import XCUIAutomation
 import XCUITestKit
 
 final class AboutPage: BasePage {
@@ -15,7 +17,7 @@ final class AboutPage: BasePage {
     ).firstMatch.exists
   }
 
-  func hasFAADisclaimer() -> Bool {
+  func hasFAADisclaimer() async -> Bool {
     let disclaimer = app.descendants(matching: .any).matching(
       NSPredicate(format: "label CONTAINS 'not been approved by the FAA'")
     ).firstMatch
@@ -26,6 +28,6 @@ final class AboutPage: BasePage {
         scrollAttempts += 1
       }
     }
-    return disclaimer.wait(timeout: 2)
+    return await disclaimer.wait(timeout: 2)
   }
 }

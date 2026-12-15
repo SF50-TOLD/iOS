@@ -1,4 +1,6 @@
-import XCTest
+import Foundation
+import Testing
+import XCUIAutomation
 import XCUIPromoKit
 import XCUITestKit
 
@@ -7,8 +9,9 @@ import XCUITestKit
 /// A G2 out of Aspen's runway 33 and back into runway 15: the load typed in, the takeoff distance it
 /// gives, the LINDZ departure over the terrain, then the landing distance and its ground run on the
 /// map. The take keeps each stretch worth showing and files it under the scene
-/// `promo/storyboard.json` frames. Outside `promokit record`, the test skips.
-nonisolated final class PreviewRecording: XCTestCase {
+/// `promo/storyboard.json` frames. Outside `promokit record`, the test is cancelled.
+@MainActor
+struct `Preview recording` {
   private static let tapLanding: TimeInterval = 0.3,
     tapSettle: TimeInterval = 0.8,
     tabSettle: TimeInterval = 1.2,
@@ -23,39 +26,37 @@ nonisolated final class PreviewRecording: XCTestCase {
 
   private static let payload = "530", takeoffFuel = "212", landingFuel = "75"
 
+  /// How long the Apple Intelligence banner takes to dismiss itself.
+  private static let bannerDismissal: Duration = .seconds(30)
+
   /// A pilot's steady typing on the number pad.
   private static let fuelCadence = TypingCadence(interval: 0.18, jitter: 0.25, seed: 33)
 
-  @MainActor private var app: XCUIApplication!
-  @MainActor private var take: PromoTake!
-
-  override func setUpWithError() throws {
-    continueAfterFailure = false
-  }
-}
-
-@MainActor
-extension PreviewRecording {
+  private let app = XCUIApplication()
+  private let take: PromoTake
 
   private var form: XCUIElement { app.collectionViews.firstMatch }
 
-  func testRecordPreview() throws {
-    app = XCUIApplication()
+  init() throws {
     take = try PromoTake(app: app, tapLanding: Self.tapLanding)
+  }
+
+  @Test
+  func `records the preview`() async throws {
     app.launchArguments = PromoLaunch(flags: XCUIApplication.captureLaunchArguments).arguments
     app.launch()
 
-    setUpOpeningShot()
+    try await setUpOpeningShot()
     try take.startRolling()
 
-    take.scene("load") { typeTakeoffFuel() }
-    take.scene("takeoff") { revealResult("takeoffDistanceValue") }
-    take.scene("climb") { flyLINDZ() }
-    take.scene("landing") {
-      showTab("Landing")
-      revealResult("landingDistanceValue")
+    await take.scene("load") { await typeTakeoffFuel() }
+    try await take.scene("takeoff") { try await revealResult("takeoffDistanceValue") }
+    try await take.scene("climb") { try await flyLINDZ() }
+    try await take.scene("landing") {
+      await showTab("Landing")
+      try await revealResult("landingDistanceValue")
     }
-    take.scene("map") { showLandingMap() }
+    try await take.scene("map") { try await showLandingMap() }
 
     try take.finish()
   }
@@ -64,29 +65,29 @@ extension PreviewRecording {
 
   /// Downloads what the app needs, fills in the landing, and leaves the takeoff waiting for its fuel
   /// at the top of its form.
-  private func setUpOpeningShot() {
+  private func setUpOpeningShot() async throws {
     // wait for the Apple Intelligence banner to self-dismiss
-    Thread.sleep(forTimeInterval: 30)
+    try await Task.sleep(for: Self.bannerDismissal)
 
-    app.completeWelcome()
-    app.downloadNorthAmericaTerrain()
+    try await app.completeWelcome()
+    try await app.downloadNorthAmericaTerrain()
 
     app.tapTab("Landing")
-    app.enterLoad(payload: Self.payload, fuel: Self.landingFuel)
-    app.selectAspen(runway: "15")
-    loadLandingMap()
+    try await app.enterLoad(payload: Self.payload, fuel: Self.landingFuel)
+    try await app.selectAspen(runway: "15")
+    try await loadLandingMap()
     app.scrollToTop()
 
     app.tapTab("Takeoff")
-    app.selectAspen(runway: "33")
-    app.enterLoad(payload: Self.payload, fuel: Self.takeoffFuel)
-    clearFuel()
+    try await app.selectAspen(runway: "33")
+    try await app.enterLoad(payload: Self.payload, fuel: Self.takeoffFuel)
+    await clearFuel()
     app.scrollToTop()
   }
 
   /// Empties the fuel field, so the opening shot types it in.
-  private func clearFuel() {
-    app.textFields["fuelField"].firstMatch.clearAndType(
+  private func clearFuel() async {
+    await app.textFields["fuelField"].firstMatch.clearAndType(
       "",
       app: app,
       replacingSelection: true,
@@ -97,70 +98,73 @@ extension PreviewRecording {
 
   /// Opens the landing map and goes back, so its satellite imagery is cached before the map scene
   /// films it.
-  private func loadLandingMap() {
-    bringOnScreen(app.buttons["showLandingMapButton"]).forceTap()
-    Thread.sleep(forTimeInterval: Self.mapSettle)
+  private func loadLandingMap() async throws {
+    try await bringOnScreen(app.buttons["showLandingMapButton"]).forceTap()
+    try await Task.sleep(for: .seconds(Self.mapSettle))
     app.goBack()
   }
 
   /// Brings an element on screen between kept stretches, where the scrolling is never seen.
-  private func bringOnScreen(_ element: XCUIElement) -> XCUIElement {
-    if element.waitForExistence(timeout: 2), element.isHittable { return element }
-    let visible = form.makeVisible(element: element)
-    XCTAssertNotNil(visible, "\(element) should be reachable")
-    return visible!
+  private func bringOnScreen(_ element: XCUIElement) async throws -> XCUIElement {
+    if await element.wait(timeout: 2), element.isHittable { return element }
+    return try #require(await form.makeVisible(element: element), "\(element) should be reachable")
   }
 
   // MARK: - Scenes
 
-  private func typeTakeoffFuel() {
+  private func typeTakeoffFuel() async {
     let fuelField = app.textFields["fuelField"].firstMatch
-    take.type(Self.takeoffFuel, into: fuelField, cadence: Self.fuelCadence, settle: Self.tapSettle)
-    take.tap(app.buttons[XCUIElement.numericFieldDoneButton], settle: Self.tapSettle)
+    await take.type(
+      Self.takeoffFuel,
+      into: fuelField,
+      cadence: Self.fuelCadence,
+      settle: Self.tapSettle
+    )
+    await take.tap(app.buttons[XCUIElement.numericFieldDoneButton], settle: Self.tapSettle)
   }
 
   /// Scrolls the form up to a result and holds on it.
-  private func revealResult(_ identifier: String) {
+  private func revealResult(_ identifier: String) async throws {
     let result = app.staticTexts[identifier]
     if !(result.exists && result.isHittable) {
-      take.scroll(form, by: Self.resultsScroll, speed: .slow, rest: 0.3)
+      await take.scroll(form, by: Self.resultsScroll, speed: .slow, rest: 0.3)
     }
-    XCTAssertTrue(result.isHittable, "\(identifier) should be on screen")
-    take.hold(Self.resultsHold)
+    try #require(result.isHittable, "\(identifier) should be on screen")
+    await take.hold(Self.resultsHold)
   }
 
   /// Opens the climb profile, switches it from a runway-heading climb to the LINDZ departure, and
   /// brings the whole terrain chart into view.
-  private func flyLINDZ() {
-    let showClimb = bringOnScreen(app.buttons["showClimbProfileButton"])
+  private func flyLINDZ() async throws {
+    let showClimb = try await bringOnScreen(app.buttons["showClimbProfileButton"])
     let climbNavBar = app.navigationBars["Climb Profile"], tapPoint = showClimb.frame.center
-    take.keepTail(settle: Self.tabSettle) {
+    await take.keepTail(settle: Self.tabSettle) {
       // The link sits just above the tab bar and ignores a plain synthesized tap.
-      tapAndEnsureNavigation(element: showClimb, expectedElement: climbNavBar)
+      await tapAndEnsureNavigation(element: showClimb, expectedElement: climbNavBar)
       take.noteTap(at: tapPoint)
-      Thread.sleep(forTimeInterval: Self.tabSettle)
+      try? await Task.sleep(for: .seconds(Self.tabSettle))
     }
 
     let typePicker = app.descendants(matching: .any)["departureTypePicker"].firstMatch
     let procedure = app.buttons["Procedure"]
-    XCTAssertTrue(typePicker.waitForExistence(timeout: 10), "Departure type picker should appear")
-    take.openAndHold(typePicker, revealing: procedure, for: Self.tapSettle)
-    take.tap(procedure, settle: Self.chartSettle)
+    try #require(await typePicker.wait(timeout: 10), "Departure type picker should appear")
+    await take.openAndHold(typePicker, revealing: procedure, for: Self.tapSettle)
+    await take.tap(procedure, settle: Self.chartSettle)
 
     let chart = app.descendants(matching: .any)["terrainProfileChart"].firstMatch
-    XCTAssertTrue(chart.waitForExistence(timeout: 30), "Terrain chart should appear")
-    take.keep { app.scrollIntoFullView(chart) }
-    take.hold(Self.chartHold)
+    try #require(await chart.wait(timeout: 30), "Terrain chart should appear")
+    await take.keep { app.scrollIntoFullView(chart) }
+    await take.hold(Self.chartHold)
   }
 
-  private func showTab(_ tab: String) {
-    take.tap(app.buttons[tab].firstMatch, settle: Self.tabSettle)
+  private func showTab(_ tab: String) async {
+    await take.tap(app.buttons[tab].firstMatch, settle: Self.tabSettle)
   }
 
-  private func showLandingMap() {
-    let showMap = bringOnScreen(app.buttons["showLandingMapButton"])
-    take.tap(showMap, settle: Self.mapSettle)
-    take.hold(Self.mapHold)
+  private func showLandingMap() async throws {
+    let showMap = try await bringOnScreen(app.buttons["showLandingMapButton"])
+    await take.tap(showMap, settle: Self.mapSettle)
+    await take.hold(Self.mapHold)
   }
 }
 

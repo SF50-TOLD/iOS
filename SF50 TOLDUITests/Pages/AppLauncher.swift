@@ -1,4 +1,6 @@
-import XCTest
+import Foundation
+import Testing
+import XCUIAutomation
 import XCUITestKit
 
 enum WeatherMode: String {
@@ -8,6 +10,9 @@ enum WeatherMode: String {
 }
 
 struct AppLauncher {
+  /// The one proxy every test launches through, so the trait that ends a test can quit the app.
+  static let app = XCUIApplication()
+
   var weatherMode: WeatherMode = .ISA
   var useRegressionModel: Bool = false
   var skipScenarioSeeding: Bool = false
@@ -16,8 +21,8 @@ struct AppLauncher {
   /// Serves NOTAMs the formatted-report parsers read, so the NOTAM editor can be filled in.
   var readableNOTAMs: Bool = false
 
-  func launch() -> WelcomePage {
-    let app = XCUIApplication()
+  func launch() async -> WelcomePage {
+    let app = Self.app
     var args = [
       "UI-TESTING",
       weatherMode.rawValue,
@@ -40,11 +45,7 @@ struct AppLauncher {
       args.append("FAVORITE-AIRPORTS=\(favoriteAirportIDs.joined(separator: ","))")
     }
     app.launchArguments = args
-    app.disableLogStderrMirroring()
-    app.launch()
-
-    // Wait for the app to be ready before interacting
-    _ = app.wait(for: .runningForeground, timeout: 10)
+    await app.launchAndWaitUntilReady { $0.windows.firstMatch }
 
     return WelcomePage(app: app)
   }
@@ -52,12 +53,12 @@ struct AppLauncher {
   func launchAndCompleteSetup(
     emptyWeight: String,
     model: String = "G1"
-  ) -> TabBarPage {
-    let welcome = launch()
-    welcome.handleDatabaseLoaderIfNeeded()
-    welcome.waitForReady()
-    welcome.selectModel(model)
-    welcome.setEmptyWeight(emptyWeight)
-    return welcome.tapContinue()
+  ) async throws -> TabBarPage {
+    let welcome = await launch()
+    await welcome.handleDatabaseLoaderIfNeeded()
+    try await welcome.waitForReady()
+    try await welcome.selectModel(model)
+    try await welcome.setEmptyWeight(emptyWeight)
+    return try await welcome.tapContinue()
   }
 }

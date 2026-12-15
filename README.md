@@ -108,7 +108,8 @@ Dependencies are managed with Swift Package Manager.
 ### Testing
 
 The unit tests run from the `SF50 Shared Unit Tests` test plan and the UI tests
-from `SF50 TOLD UI Tests`. The UI tests launch the app with `UI-TESTING`, which
+from `SF50 TOLD UI Tests`. Both are written with Swift Testing, and the UI tests
+drive the app through XCUIAutomation and XCUITestKit. The UI tests launch the app with `UI-TESTING`, which
 erases its settings, scenarios, NOTAMs and nav data, so don't run them on a
 device whose data you want to keep.
 

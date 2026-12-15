@@ -1,38 +1,35 @@
-import XCTest
+import Foundation
+import Testing
+import XCUIAutomation
 import XCUITestKit
 
-nonisolated final class SF50_TOLDUITests: XCTestCase {
-
-  override func setUpWithError() throws {
-    continueAfterFailure = false
-  }
-}
-
 @MainActor
-extension SF50_TOLDUITests {
+@Suite(.terminatingApp)
+struct `SF50 TOLD flows` {
 
   // MARK: - Additional Conditions Tests
 
-  func testTakeoffWithDifferentConditions() throws {
-    let tabBar = AppLauncher().launchAndCompleteSetup(emptyWeight: "4550")
-    let takeoff = tabBar.goToTakeoff()
+  @Test
+  func `computes takeoff performance under different conditions`() async throws {
+    let tabBar = try await AppLauncher().launchAndCompleteSetup(emptyWeight: "4550")
+    let takeoff = await tabBar.goToTakeoff()
 
-    takeoff.setPayload("1450")
-    takeoff.setFuel("0")
-    takeoff.selectAirportRunwayWeather(airport: "SQL", runway: "30")
+    try await takeoff.setPayload("1450")
+    try await takeoff.setFuel("0")
+    try await takeoff.selectAirportRunwayWeather(airport: "SQL", runway: "30")
 
     // On iPad iOS 26, weather values may not commit via typeText, causing
     // different performance values or offscale results with heavy payloads.
-    if let groundRun = takeoff.groundRunValue,
-      let distance = takeoff.distanceValue
+    if let groundRun = await takeoff.groundRunValue,
+      let distance = await takeoff.distanceValue
     {
-      XCTAssertEqual(groundRun, 2081, accuracy: 40)
-      XCTAssertEqual(distance, 3334, accuracy: 40)
+      #expect(abs(groundRun - 2081) <= 40)
+      #expect(abs(distance - 3334) <= 40)
     } else {
       // Performance computed but went offscale — still validates the navigation flow
       let offscale = takeoff.app.staticTexts["Offscale high"]
-      XCTAssertTrue(
-        offscale.wait(timeout: 3),
+      try #require(
+        await offscale.wait(timeout: 3),
         "Ground run should have a value or show offscale"
       )
     }
@@ -40,351 +37,354 @@ extension SF50_TOLDUITests {
 
   // MARK: - Report Generation Tests
 
-  func testTakeoffReportGeneration() throws {
-    let tabBar = AppLauncher().launchAndCompleteSetup(emptyWeight: "4550")
-    let takeoff = tabBar.goToTakeoff()
+  @Test
+  func `generates a takeoff report`() async throws {
+    let tabBar = try await AppLauncher().launchAndCompleteSetup(emptyWeight: "4550")
+    let takeoff = await tabBar.goToTakeoff()
 
-    takeoff.setPayload("450")
-    takeoff.setFuel("0")
+    try await takeoff.setPayload("450")
+    try await takeoff.setFuel("0")
 
-    let picker = takeoff.openAirportPicker()
-    picker.searchAndSelect("OAK")
-    let runwayPicker = takeoff.openRunwayPicker()
-    runwayPicker.selectRunway("28R")
+    let picker = try await takeoff.openAirportPicker()
+    try await picker.searchAndSelect("OAK")
+    let runwayPicker = try await takeoff.openRunwayPicker()
+    try await runwayPicker.selectRunway("28R")
 
-    let report = takeoff.openReport()
-    XCTAssertTrue(report.isDisplayed())
-    XCTAssertTrue(report.showsReportContent(), "The report should render in the viewer")
-    report.dismiss()
+    let report = try await takeoff.openReport()
+    try #require(await report.isDisplayed())
+    try #require(await report.showsReportContent(), "The report should render in the viewer")
+    try report.dismiss()
   }
 
   // MARK: - Scenario Management Tests
 
-  func testScenarioManagement() async throws {
-    let tabBar = AppLauncher().launchAndCompleteSetup(emptyWeight: "4550")
-    let settings = tabBar.goToSettings()
-    let scenarios = settings.openScenarios()
+  @Test
+  func `adds and deletes a scenario`() async throws {
+    let tabBar = try await AppLauncher().launchAndCompleteSetup(emptyWeight: "4550")
+    let settings = await tabBar.goToSettings()
+    let scenarios = try await settings.openScenarios()
 
-    let detail = scenarios.addScenario()
-    detail.setName("Hot Day Test")
-    detail.setOATDelta("10")
-    detail.setWeightDelta("500")
-    detail.goBack()
+    let detail = try await scenarios.addScenario()
+    try await detail.setName("Hot Day Test")
+    try await detail.setOATDelta("10")
+    try await detail.setWeightDelta("500")
+    await detail.goBack()
 
-    XCTAssertTrue(scenarios.scenarioExists("Hot Day Test"))
+    try #require(await scenarios.scenarioExists("Hot Day Test"))
 
     await scenarios.deleteScenario("Hot Day Test")
 
-    XCTAssertTrue(
-      scenarios.scenarioIsGone("Hot Day Test"),
+    try #require(
+      await scenarios.scenarioIsGone("Hot Day Test"),
       "Deleted scenario should not appear in list"
     )
   }
 
   // MARK: - Airport Favorites Tests
 
-  func testAirportFavoritesFlow() throws {
-    let tabBar = AppLauncher().launchAndCompleteSetup(emptyWeight: "4550")
-    let takeoff = tabBar.goToTakeoff()
+  @Test
+  func `adds and removes a favorite airport`() async throws {
+    let tabBar = try await AppLauncher().launchAndCompleteSetup(emptyWeight: "4550")
+    let takeoff = await tabBar.goToTakeoff()
 
-    let picker = takeoff.openAirportPicker()
-    picker.search(for: "SQL")
-    picker.dismissKeyboard()
+    let picker = try await takeoff.openAirportPicker()
+    try await picker.search(for: "SQL")
+    await picker.dismissKeyboard()
 
-    XCTAssertTrue(
-      picker.app.buttons["airportRow-SQL"].firstMatch.wait(timeout: 3),
+    try #require(
+      await picker.app.buttons["airportRow-SQL"].firstMatch.wait(timeout: 3),
       "SQL should appear in search results"
     )
 
     // Check if already favorited
-    picker.clearSearch()
-    picker.switchToFavorites()
+    try await picker.clearSearch()
+    try await picker.switchToFavorites()
     let alreadyFavorited = picker.isAirportVisible("SQL")
-    picker.search(for: "SQL")
-    picker.dismissKeyboard()
-    _ = picker.app.buttons["airportRow-SQL"].firstMatch.wait(timeout: 2)
+    try await picker.search(for: "SQL")
+    await picker.dismissKeyboard()
+    _ = await picker.app.buttons["airportRow-SQL"].firstMatch.wait(timeout: 2)
 
     if alreadyFavorited {
-      picker.toggleFavorite(for: "SQL")
+      try picker.toggleFavorite(for: "SQL")
     }
 
-    picker.toggleFavorite(for: "SQL")
+    try picker.toggleFavorite(for: "SQL")
 
-    picker.clearSearch()
-    picker.switchToFavorites()
-    XCTAssertTrue(picker.isAirportVisible("SQL"), "SQL should appear in favorites")
+    try await picker.clearSearch()
+    try await picker.switchToFavorites()
+    try #require(picker.isAirportVisible("SQL"), "SQL should appear in favorites")
 
-    picker.toggleFavorite(for: "SQL")
+    try picker.toggleFavorite(for: "SQL")
 
-    picker.switchToRecents()
-    picker.switchToFavorites()
+    try await picker.switchToRecents()
+    try await picker.switchToFavorites()
 
-    XCTAssertFalse(picker.isAirportVisible("SQL"), "SQL should be removed from favorites")
+    try #require(!picker.isAirportVisible("SQL"), "SQL should be removed from favorites")
   }
 
   // MARK: - NOTAM Management Tests
 
-  func testNOTAMManagement() throws {
-    let tabBar = AppLauncher().launchAndCompleteSetup(emptyWeight: "4050")
-    let landing = tabBar.goToLanding()
+  @Test
+  func `applies and clears a contamination NOTAM`() async throws {
+    let tabBar = try await AppLauncher().launchAndCompleteSetup(emptyWeight: "4050")
+    let landing = await tabBar.goToLanding()
 
-    landing.setupCalculation()
+    try await landing.setupCalculation()
 
-    let baselineDistance = landing.landingDistanceValue
+    let baselineDistance = await landing.landingDistanceValue
 
-    let notams = landing.openNOTAMs()
-    notams.selectContamination("Water/Slush")
+    let notams = try await landing.openNOTAMs()
+    try await notams.selectContamination("Water/Slush")
     // The slider spans the AFM's applicability, 0.1″–0.5″ in tenths, so a quarter
     // of the way along is two tenths of an inch.
-    notams.adjustContaminationDepth(to: 0.25)
-    notams.goBack()
+    await notams.adjustContaminationDepth(to: 0.25)
+    await notams.goBack()
 
-    _ = landing.app.staticTexts["landingDistanceValue"].wait(timeout: 5)
-    let contaminatedDistance = landing.landingDistanceValue
+    _ = await landing.app.staticTexts["landingDistanceValue"].wait(timeout: 5)
+    let contaminatedDistance = await landing.landingDistanceValue
 
     if let baselineDistance, let contaminatedDistance {
-      XCTAssertEqual(baselineDistance, 1769.0, accuracy: 40)
-      XCTAssertEqual(contaminatedDistance, 2476.0, accuracy: 40)
+      #expect(abs(baselineDistance - 1769.0) <= 40)
+      #expect(abs(contaminatedDistance - 2476.0) <= 40)
     }
 
-    XCTAssertTrue(
-      landing.NOTAMBadgeLabel.contains("1 configured"),
+    try #require(
+      await landing.NOTAMBadgeLabel.contains("1 configured"),
       "NOTAM button should show count after adding contamination"
     )
 
-    let notams2 = landing.openNOTAMs()
-    notams2.clearAllNOTAMs()
+    let notams2 = try await landing.openNOTAMs()
+    try await notams2.clearAllNOTAMs()
 
-    let clearedDistance = landing.landingDistanceValue
+    let clearedDistance = await landing.landingDistanceValue
 
     if let baselineDistance, let clearedDistance {
-      XCTAssertEqual(clearedDistance, baselineDistance, accuracy: 1)
+      #expect(abs(clearedDistance - baselineDistance) <= 1)
     }
   }
 
   // MARK: - Settings Impact Tests
 
-  func testSettingsChangesImpact() throws {
-    let tabBar = AppLauncher().launchAndCompleteSetup(emptyWeight: "4550")
-    let takeoff = tabBar.goToTakeoff()
+  @Test
+  func `changes takeoff distance when the safety factor changes`() async throws {
+    let tabBar = try await AppLauncher().launchAndCompleteSetup(emptyWeight: "4550")
+    let takeoff = await tabBar.goToTakeoff()
 
-    takeoff.setupCalculation()
+    try await takeoff.setupCalculation()
 
-    let baselineDistance = takeoff.distanceValue
+    let baselineDistance = await takeoff.distanceValue
 
-    let settings = tabBar.goToSettings()
-    settings.setSafetyFactorDry("1.1")
-    settings.dismissKeyboard()
+    let settings = await tabBar.goToSettings()
+    try await settings.setSafetyFactorDry("1.1")
+    await settings.dismissKeyboard()
 
-    let takeoff2 = tabBar.goToTakeoff()
-    let adjustedDistance = takeoff2.distanceValue
+    let takeoff2 = await tabBar.goToTakeoff()
+    let adjustedDistance = await takeoff2.distanceValue
 
     if let baselineDistance, let adjustedDistance {
-      XCTAssertEqual(baselineDistance, 2643.0, accuracy: 40)
-      XCTAssertEqual(adjustedDistance, 2907.0, accuracy: 40)
+      #expect(abs(baselineDistance - 2643.0) <= 40)
+      #expect(abs(adjustedDistance - 2907.0) <= 40)
     }
 
-    let settings2 = tabBar.goToSettings()
-    settings2.setSafetyFactorDry("1.0")
+    let settings2 = await tabBar.goToSettings()
+    try await settings2.setSafetyFactorDry("1.0")
   }
 
   // MARK: - Climb Tests
 
-  func testClimbViewInteraction() throws {
-    let tabBar = AppLauncher().launchAndCompleteSetup(emptyWeight: "4550")
-    let climb = tabBar.goToClimb()
+  @Test
+  func `updates the climb rate when the altitude changes`() async throws {
+    let tabBar = try await AppLauncher().launchAndCompleteSetup(emptyWeight: "4550")
+    let climb = await tabBar.goToClimb()
 
     // Keep sliders in the normal range to avoid offscale (ice protection tested separately)
-    climb.adjustFuel(to: 0.5)
-    climb.adjustAltitude(to: 0.1)
-    climb.adjustISADeviation(to: 0.5)
+    try await climb.adjustFuel(to: 0.5)
+    try climb.adjustAltitude(to: 0.1)
+    try climb.adjustISADeviation(to: 0.5)
 
-    XCTAssertTrue(
-      climb.speedValue.wait(timeout: 2),
-      "Climb speed value should be displayed"
-    )
-    XCTAssertTrue(climb.rateValue.exists, "Climb rate value should be displayed")
-    XCTAssertTrue(climb.gradientValue.exists, "Climb gradient value should be displayed")
+    try #require(await climb.speedValue.wait(timeout: 2), "Climb speed value should be displayed")
+    try #require(climb.rateValue.exists, "Climb rate value should be displayed")
+    try #require(climb.gradientValue.exists, "Climb gradient value should be displayed")
 
-    XCTAssertFalse(climb.speedLabel.isEmpty, "Climb speed should have a value")
-    XCTAssertFalse(climb.rateLabel.isEmpty, "Climb rate should have a value")
-    XCTAssertFalse(climb.gradientLabel.isEmpty, "Climb gradient should have a value")
+    try #require(!climb.speedLabel.isEmpty, "Climb speed should have a value")
+    try #require(!climb.rateLabel.isEmpty, "Climb rate should have a value")
+    try #require(!climb.gradientLabel.isEmpty, "Climb gradient should have a value")
 
     let initialRateLabel = climb.rateLabel
-    climb.adjustAltitude(to: 0.7)
-    let updatedRateLabel = climb.waitForLabelChange(
+    try climb.adjustAltitude(to: 0.7)
+    let updatedRateLabel = await climb.waitForLabelChange(
       climb.rateValue,
       from: initialRateLabel,
       timeout: 5
     )
 
-    XCTAssertNotEqual(
-      initialRateLabel,
-      updatedRateLabel,
-      "Climb rate should update when altitude changes"
-    )
+    #expect(initialRateLabel != updatedRateLabel, "Climb rate should update when altitude changes")
   }
 
   // MARK: - Profile View Tests
 
-  func testClimbProfileView() throws {
-    let tabBar = AppLauncher().launchAndCompleteSetup(emptyWeight: "4550")
-    let takeoff = tabBar.goToTakeoff()
+  @Test
+  func `shows the climb profile chart`() async throws {
+    let tabBar = try await AppLauncher().launchAndCompleteSetup(emptyWeight: "4550")
+    let takeoff = await tabBar.goToTakeoff()
 
-    takeoff.setPayload("450")
-    takeoff.setFuel("100")
+    try await takeoff.setPayload("450")
+    try await takeoff.setFuel("100")
 
-    let picker = takeoff.openAirportPicker()
-    picker.searchAndSelect("OAK")
-    let runwayPicker = takeoff.openRunwayPicker()
-    runwayPicker.selectRunway("28R")
+    let picker = try await takeoff.openAirportPicker()
+    try await picker.searchAndSelect("OAK")
+    let runwayPicker = try await takeoff.openRunwayPicker()
+    try await runwayPicker.selectRunway("28R")
 
-    let profile = takeoff.openClimbProfile()
-    XCTAssertTrue(
-      takeoff.app.navigationBars["Climb Profile"].wait(timeout: 5),
+    let profile = try await takeoff.openClimbProfile()
+    try #require(
+      await takeoff.app.navigationBars["Climb Profile"].wait(timeout: 5),
       "Climb Profile nav bar should appear"
     )
-    XCTAssertTrue(profile.isChartVisible(), "Terrain profile chart should appear")
-    profile.goBack()
+    try #require(await profile.isChartVisible(), "Terrain profile chart should appear")
+    await profile.goBack()
   }
 
   /// Runs in NWS mode, the one that reports a winds aloft forecast — without one the barbs have
   /// nothing to draw and their toggle is disabled.
-  func testClimbProfileWeatherLayers() throws {
-    let tabBar = AppLauncher(weatherMode: .NWS).launchAndCompleteSetup(emptyWeight: "4550")
-    let takeoff = tabBar.goToTakeoff()
+  @Test
+  func `keeps the climb profile chart through each weather layer`() async throws {
+    let tabBar = try await AppLauncher(weatherMode: .NWS).launchAndCompleteSetup(
+      emptyWeight: "4550"
+    )
+    let takeoff = await tabBar.goToTakeoff()
 
-    takeoff.setPayload("450")
-    takeoff.setFuel("100")
+    try await takeoff.setPayload("450")
+    try await takeoff.setFuel("100")
 
-    let picker = takeoff.openAirportPicker()
-    picker.searchAndSelect("OAK")
-    let runwayPicker = takeoff.openRunwayPicker()
-    runwayPicker.selectRunway("28R")
+    let picker = try await takeoff.openAirportPicker()
+    try await picker.searchAndSelect("OAK")
+    let runwayPicker = try await takeoff.openRunwayPicker()
+    try await runwayPicker.selectRunway("28R")
 
-    let profile = takeoff.openClimbProfile()
-    XCTAssertTrue(profile.isChartVisible(), "Terrain profile chart should appear")
+    let profile = try await takeoff.openClimbProfile()
+    try #require(await profile.isChartVisible(), "Terrain profile chart should appear")
 
     for layer in ["Temperature", "Clouds", "Icing", "None"] {
-      profile.selectWeatherLayer(layer)
-      XCTAssertTrue(
-        profile.isChartVisible(timeout: 10),
+      try await profile.selectWeatherLayer(layer)
+      try #require(
+        await profile.isChartVisible(timeout: 10),
         "Terrain profile chart should survive selecting the \(layer) layer"
       )
     }
 
-    profile.setWindBarbs(true)
-    XCTAssertTrue(
-      profile.isChartVisible(timeout: 10),
+    try await profile.setWindBarbs(true)
+    try #require(
+      await profile.isChartVisible(timeout: 10),
       "Terrain profile chart should survive turning the wind barbs on"
     )
-    profile.setWindBarbs(false)
+    try await profile.setWindBarbs(false)
 
-    profile.goBack()
+    await profile.goBack()
   }
 
   /// The go-around case: planning in the air with no connection. The weather layers can't be
   /// fetched, so the pill that picks them goes dead, but terrain, obstacles, and the path still
   /// plot.
-  func testGoAroundProfileWithoutConnection() throws {
-    let tabBar = AppLauncher(weatherMode: .error).launchAndCompleteSetup(emptyWeight: "4550")
-    let landing = tabBar.goToLanding()
+  @Test
+  func `plots the go-around profile without a connection`() async throws {
+    let tabBar = try await AppLauncher(weatherMode: .error).launchAndCompleteSetup(
+      emptyWeight: "4550"
+    )
+    let landing = await tabBar.goToLanding()
 
-    landing.setPayload("450")
-    landing.setFuel("100")
+    try await landing.setPayload("450")
+    try await landing.setFuel("100")
 
-    let picker = landing.openAirportPicker()
-    picker.searchAndSelect("OAK")
-    let runwayPicker = landing.openRunwayPicker()
-    runwayPicker.selectRunway("28R")
+    let picker = try await landing.openAirportPicker()
+    try await picker.searchAndSelect("OAK")
+    let runwayPicker = try await landing.openRunwayPicker()
+    try await runwayPicker.selectRunway("28R")
 
-    let profile = landing.openGoAroundProfile()
-    XCTAssertTrue(
-      profile.isChartVisible(),
+    let profile = try await landing.openGoAroundProfile()
+    try #require(
+      await profile.isChartVisible(),
       "Terrain profile should still plot without a connection"
     )
-    XCTAssertFalse(
-      profile.isWeatherPillEnabled(),
+    try #require(
+      await !profile.isWeatherPillEnabled(),
       "The weather pill should be disabled when the layers can’t be fetched"
     )
-    profile.goBack()
+    await profile.goBack()
   }
 
-  func testGoAroundProfileView() throws {
-    let tabBar = AppLauncher().launchAndCompleteSetup(emptyWeight: "4550")
-    let landing = tabBar.goToLanding()
+  @Test
+  func `shows the go-around profile chart`() async throws {
+    let tabBar = try await AppLauncher().launchAndCompleteSetup(emptyWeight: "4550")
+    let landing = await tabBar.goToLanding()
 
-    landing.setPayload("450")
-    landing.setFuel("100")
+    try await landing.setPayload("450")
+    try await landing.setFuel("100")
 
-    let picker = landing.openAirportPicker()
-    picker.searchAndSelect("OAK")
-    let runwayPicker = landing.openRunwayPicker()
-    runwayPicker.selectRunway("28R")
+    let picker = try await landing.openAirportPicker()
+    try await picker.searchAndSelect("OAK")
+    let runwayPicker = try await landing.openRunwayPicker()
+    try await runwayPicker.selectRunway("28R")
 
-    let profile = landing.openGoAroundProfile()
-    XCTAssertTrue(
-      landing.app.navigationBars["Go-Around Profile"].wait(timeout: 5),
+    let profile = try await landing.openGoAroundProfile()
+    try #require(
+      await landing.app.navigationBars["Go-Around Profile"].wait(timeout: 5),
       "Go-Around Profile nav bar should appear"
     )
-    XCTAssertTrue(profile.isChartVisible(), "Terrain profile chart should appear")
-    profile.goBack()
+    try #require(await profile.isChartVisible(), "Terrain profile chart should appear")
+    await profile.goBack()
   }
 
   // MARK: - Welcome Flow Variations Tests
 
-  func testWelcomeFlowModelSelection() throws {
-    let welcome = AppLauncher().launch()
-    welcome.handleDatabaseLoaderIfNeeded()
+  @Test
+  func `selects the aircraft model on the welcome screen`() async throws {
+    let welcome = await AppLauncher().launch()
+    await welcome.handleDatabaseLoaderIfNeeded()
 
-    XCTAssertTrue(
-      welcome.continueButton.wait(timeout: 5),
-      "Continue button should appear"
-    )
+    try #require(await welcome.continueButton.wait(timeout: 5), "Continue button should appear")
 
-    welcome.selectModel("G2")
-    XCTAssertTrue(
-      welcome.modelPicker.buttons["G2"].isSelected,
-      "G2 should be selected"
-    )
+    try await welcome.selectModel("G2")
+    try #require(welcome.modelPicker.buttons["G2"].isSelected, "G2 should be selected")
 
-    welcome.setEmptyWeight("4550")
-    let tabBar = welcome.tapContinue()
+    try await welcome.setEmptyWeight("4550")
+    let tabBar = try await welcome.tapContinue()
 
-    let settings = tabBar.goToSettings()
-    XCTAssertTrue(
-      settings.app.staticTexts["Settings"].wait(timeout: 2),
+    let settings = await tabBar.goToSettings()
+    try #require(
+      await settings.app.staticTexts["Settings"].wait(timeout: 2),
       "Should be on Settings screen"
     )
   }
 
   // MARK: - Offscale Warning Tests
 
-  func testOffscaleWarning() throws {
-    let tabBar = AppLauncher().launchAndCompleteSetup(emptyWeight: "3000")
-    let takeoff = tabBar.goToTakeoff()
+  @Test
+  func `still shows takeoff distance in extreme conditions`() async throws {
+    let tabBar = try await AppLauncher().launchAndCompleteSetup(emptyWeight: "3000")
+    let takeoff = await tabBar.goToTakeoff()
 
-    takeoff.setPayload("100")
-    takeoff.setFuel("0")
+    try await takeoff.setPayload("100")
+    try await takeoff.setFuel("0")
 
-    let picker = takeoff.openAirportPicker()
-    picker.search(for: "ASE")
+    let picker = try await takeoff.openAirportPicker()
+    try await picker.search(for: "ASE")
 
-    if takeoff.app.buttons["airportRow-ASE"].firstMatch.wait(timeout: 3) {
-      picker.selectAirport("ASE")
+    if await takeoff.app.buttons["airportRow-ASE"].firstMatch.wait(timeout: 3) {
+      try await picker.selectAirport("ASE")
 
-      let runwayPicker = takeoff.openRunwayPicker()
+      let runwayPicker = try await takeoff.openRunwayPicker()
       let firstRunway = takeoff.app.buttons["runwayRow-15"].firstMatch
-      if firstRunway.wait(timeout: 2) {
-        runwayPicker.selectRunway("15")
+      if await firstRunway.wait(timeout: 2) {
+        try await runwayPicker.selectRunway("15")
       }
 
-      let weather = takeoff.openWeatherPicker()
-      weather.setTemperature("45")
-      weather.goBack()
+      let weather = try await takeoff.openWeatherPicker()
+      try await weather.setTemperature("45")
+      await weather.goBack()
 
-      let distance = takeoff.scrollToElement(takeoff.app.staticTexts["takeoffDistanceValue"])
-      XCTAssertTrue(
+      let distance = await takeoff.scrollToElement(takeoff.app.staticTexts["takeoffDistanceValue"])
+      try #require(
         distance?.exists ?? false,
         "Takeoff distance should still be displayed even in extreme conditions"
       )
@@ -393,190 +393,193 @@ extension SF50_TOLDUITests {
 
   // MARK: - Landing Report Generation Tests
 
-  func testLandingReportGeneration() throws {
-    let tabBar = AppLauncher().launchAndCompleteSetup(emptyWeight: "4050")
-    let landing = tabBar.goToLanding()
+  @Test
+  func `generates a landing report`() async throws {
+    let tabBar = try await AppLauncher().launchAndCompleteSetup(emptyWeight: "4050")
+    let landing = await tabBar.goToLanding()
 
-    landing.setupCalculation()
+    try await landing.setupCalculation()
 
-    let report = landing.openReport()
-    XCTAssertTrue(report.isDisplayed())
-    report.dismiss()
+    let report = try await landing.openReport()
+    try #require(await report.isDisplayed())
+    try report.dismiss()
   }
 
   // MARK: - About Tab Tests
 
-  func testAboutTabContent() throws {
-    let tabBar = AppLauncher().launchAndCompleteSetup(emptyWeight: "4550")
-    let about = tabBar.goToAbout()
+  @Test
+  func `describes the aircraft and the data on the About tab`() async throws {
+    let tabBar = try await AppLauncher().launchAndCompleteSetup(emptyWeight: "4550")
+    let about = await tabBar.goToAbout()
 
-    XCTAssertTrue(
-      about.app.navigationBars["About"].wait(timeout: 2),
+    try #require(
+      await about.app.navigationBars["About"].wait(timeout: 2),
       "About nav bar should appear"
     )
-    XCTAssertTrue(about.hasAircraftDescription(), "Aircraft description should be displayed")
-    XCTAssertTrue(about.hasNASRCycleLabel(), "NASR Cycle label should be displayed")
-    XCTAssertTrue(about.hasFAADisclaimer(), "FAA disclaimer should be displayed")
+    try #require(about.hasAircraftDescription(), "Aircraft description should be displayed")
+    try #require(about.hasNASRCycleLabel(), "NASR Cycle label should be displayed")
+    try #require(await about.hasFAADisclaimer(), "FAA disclaimer should be displayed")
   }
 
   // MARK: - Adjustments View Tests
 
-  func testTakeoffAdjustmentsView() throws {
-    let tabBar = AppLauncher().launchAndCompleteSetup(emptyWeight: "4550")
-    let takeoff = tabBar.goToTakeoff()
+  @Test
+  func `shows the takeoff adjustments`() async throws {
+    let tabBar = try await AppLauncher().launchAndCompleteSetup(emptyWeight: "4550")
+    let takeoff = await tabBar.goToTakeoff()
 
-    takeoff.setupCalculation()
+    try await takeoff.setupCalculation()
 
-    let adjustments = takeoff.openAdjustments()
-    XCTAssertTrue(
-      takeoff.app.navigationBars["Takeoff Adjustments"].wait(timeout: 5),
+    let adjustments = try await takeoff.openAdjustments()
+    try #require(
+      await takeoff.app.navigationBars["Takeoff Adjustments"].wait(timeout: 5),
       "Takeoff Adjustments nav bar should appear"
     )
-    XCTAssertTrue(adjustments.hasGroundRunSection())
-    XCTAssertTrue(adjustments.hasTotalDistanceSection())
-    adjustments.goBack()
+    try #require(await adjustments.hasGroundRunSection())
+    try #require(await adjustments.hasTotalDistanceSection())
+    await adjustments.goBack()
   }
 
-  func testLandingAdjustmentsView() throws {
-    let tabBar = AppLauncher().launchAndCompleteSetup(emptyWeight: "4050")
-    let landing = tabBar.goToLanding()
+  @Test
+  func `shows the landing adjustments`() async throws {
+    let tabBar = try await AppLauncher().launchAndCompleteSetup(emptyWeight: "4050")
+    let landing = await tabBar.goToLanding()
 
-    landing.setupCalculation()
+    try await landing.setupCalculation()
 
-    let adjustments = landing.openAdjustments()
-    XCTAssertTrue(
-      landing.app.navigationBars["Landing Adjustments"].wait(timeout: 5),
+    let adjustments = try await landing.openAdjustments()
+    try #require(
+      await landing.app.navigationBars["Landing Adjustments"].wait(timeout: 5),
       "Landing Adjustments nav bar should appear"
     )
-    XCTAssertTrue(adjustments.hasGroundRunSection())
-    XCTAssertTrue(adjustments.hasTotalDistanceSection())
-    adjustments.goBack()
+    try #require(adjustments.hasGroundRunSection())
+    try #require(adjustments.hasTotalDistanceSection())
+    await adjustments.goBack()
   }
 
   // MARK: - Welcome Flow G2 With Thrust Schedule Tests
 
-  func testWelcomeFlowG2WithThrustSchedule() throws {
-    let welcome = AppLauncher().launch()
-    welcome.handleDatabaseLoaderIfNeeded()
+  @Test
+  func `offers the updated thrust schedule for a G2`() async throws {
+    let welcome = await AppLauncher().launch()
+    await welcome.handleDatabaseLoaderIfNeeded()
 
-    XCTAssertTrue(
-      welcome.continueButton.wait(timeout: 5),
-      "Continue button should appear"
-    )
+    try #require(await welcome.continueButton.wait(timeout: 5), "Continue button should appear")
 
-    welcome.selectModel("G2")
-    XCTAssertTrue(
-      welcome.thrustScheduleToggle.wait(timeout: 2),
+    try await welcome.selectModel("G2")
+    try #require(
+      await welcome.thrustScheduleToggle.wait(timeout: 2),
       "Updated thrust schedule toggle should appear for G2"
     )
-    welcome.toggleThrustSchedule()
+    try await welcome.toggleThrustSchedule()
 
-    welcome.setEmptyWeight("4550")
-    let tabBar = welcome.tapContinue()
+    try await welcome.setEmptyWeight("4550")
+    let tabBar = try await welcome.tapContinue()
 
-    let settings = tabBar.goToSettings()
-    XCTAssertTrue(
-      settings.aircraftTypePicker.wait(timeout: 2),
+    let settings = await tabBar.goToSettings()
+    try #require(
+      await settings.aircraftTypePicker.wait(timeout: 2),
       "Aircraft type picker should be present in Settings"
     )
   }
 
   // MARK: - Aircraft Model Change Tests
 
-  func testAircraftModelChangeInSettings() throws {
-    let tabBar = AppLauncher().launchAndCompleteSetup(emptyWeight: "4550")
-    let settings = tabBar.goToSettings()
+  @Test
+  func `toggles the thrust schedule with the aircraft model`() async throws {
+    let tabBar = try await AppLauncher().launchAndCompleteSetup(emptyWeight: "4550")
+    let settings = await tabBar.goToSettings()
 
     for model in ["G2+", "G3"] {
-      settings.selectAircraftModel(model)
-      XCTAssertTrue(
-        settings.isThrustScheduleToggleHidden,
+      try await settings.selectAircraftModel(model)
+      try #require(
+        await settings.isThrustScheduleToggleHidden,
         "Thrust schedule toggle should not appear for \(model)"
       )
     }
 
-    _ = tabBar.goToTakeoff()
-    XCTAssertTrue(
-      tabBar.app.textFields["payloadField"].firstMatch.wait(timeout: 5),
+    _ = await tabBar.goToTakeoff()
+    try #require(
+      await tabBar.app.textFields["payloadField"].firstMatch.wait(timeout: 5),
       "Takeoff tab should render after model change"
     )
 
-    let settings2 = tabBar.goToSettings()
-    settings2.selectAircraftModel("G2")
-    XCTAssertTrue(
-      settings2.isThrustScheduleToggleVisible,
+    let settings2 = await tabBar.goToSettings()
+    try await settings2.selectAircraftModel("G2")
+    try #require(
+      await settings2.isThrustScheduleToggleVisible,
       "Thrust schedule toggle should appear for G2"
     )
   }
 
   // MARK: - Performance Model Toggle Tests
 
-  func testPerformanceModelToggle() throws {
-    let tabBar = AppLauncher().launchAndCompleteSetup(emptyWeight: "4550")
-    let settings = tabBar.goToSettings()
+  @Test
+  func `switches the performance model`() async throws {
+    let tabBar = try await AppLauncher().launchAndCompleteSetup(emptyWeight: "4550")
+    let settings = await tabBar.goToSettings()
 
     let modelToggle = settings.selectModelToggle
-    XCTAssertTrue(modelToggle.wait(timeout: 2), "Model toggle should exist")
+    try #require(await modelToggle.wait(timeout: 2), "Model toggle should exist")
 
     let lessThan100 = settings.app.staticTexts.matching(
       NSPredicate(format: "label CONTAINS 'less than 100 ft'")
     ).firstMatch
 
     if lessThan100.exists {
-      settings.selectPerformanceModel("Tabular")
+      try await settings.selectPerformanceModel("Tabular")
 
       let matchBookValues = settings.app.staticTexts.matching(
         NSPredicate(format: "label CONTAINS 'match book values exactly'")
       ).firstMatch
-      XCTAssertTrue(
-        matchBookValues.wait(timeout: 2),
-        "Tabular description should appear"
-      )
+      try #require(await matchBookValues.wait(timeout: 2), "Tabular description should appear")
     } else {
-      settings.selectPerformanceModel("Regression")
+      try await settings.selectPerformanceModel("Regression")
 
-      XCTAssertTrue(
-        lessThan100.wait(timeout: 2),
-        "Regression description should appear"
-      )
+      try #require(await lessThan100.wait(timeout: 2), "Regression description should appear")
     }
 
-    _ = tabBar.goToTakeoff()
-    XCTAssertTrue(
-      tabBar.app.textFields["payloadField"].firstMatch.wait(timeout: 5),
+    _ = await tabBar.goToTakeoff()
+    try #require(
+      await tabBar.app.textFields["payloadField"].firstMatch.wait(timeout: 5),
       "Takeoff tab should still render after performance model change"
     )
   }
 
   // MARK: - Terrain Settings Navigation Tests
 
-  func testTerrainSettingsNavigation() throws {
-    let tabBar = AppLauncher().launchAndCompleteSetup(emptyWeight: "4550")
-    let settings = tabBar.goToSettings()
-    let terrain = settings.openTerrain()
+  @Test
+  func `opens the terrain settings`() async throws {
+    let tabBar = try await AppLauncher().launchAndCompleteSetup(emptyWeight: "4550")
+    let settings = await tabBar.goToSettings()
+    let terrain = try await settings.openTerrain()
 
-    XCTAssertTrue(
-      terrain.app.navigationBars["Terrain Data"].wait(timeout: 2),
+    try #require(
+      await terrain.app.navigationBars["Terrain Data"].wait(timeout: 2),
       "Terrain Data nav bar should appear"
     )
-    XCTAssertTrue(terrain.isTotalDownloadedVisible(), "Total Downloaded label should exist")
-    terrain.goBack()
+    try #require(await terrain.isTotalDownloadedVisible(), "Total Downloaded label should exist")
+    await terrain.goBack()
   }
 
   // MARK: - NOTAM Runway Shortening Tests
 
-  func testNOTAMRunwayShortening() throws {
-    let tabBar = AppLauncher().launchAndCompleteSetup(emptyWeight: "4050")
-    let landing = tabBar.goToLanding()
+  @Test
+  func `counts a runway shortening NOTAM`() async throws {
+    let tabBar = try await AppLauncher().launchAndCompleteSetup(emptyWeight: "4050")
+    let landing = await tabBar.goToLanding()
 
-    landing.setupCalculation()
+    try await landing.setupCalculation()
 
-    let notams = landing.openNOTAMs()
-    notams.setRunwayShortening("500")
-    notams.goBack()
+    let notams = try await landing.openNOTAMs()
+    try await notams.setRunwayShortening("500")
+    await notams.goBack()
 
-    let badgeLabel = landing.waitForLabel(of: landing.NOTAMSelector, toContain: "1 configured")
-    XCTAssertTrue(
+    let badgeLabel = await landing.waitForLabel(
+      of: landing.NOTAMSelector,
+      toContain: "1 configured"
+    )
+    try #require(
       badgeLabel.contains("1 configured"),
       "NOTAM button should show 1 configured after runway shortening, got: \"\(badgeLabel)\""
     )
@@ -584,49 +587,58 @@ extension SF50_TOLDUITests {
 
   // MARK: - NOTAM Fill-In Tests
 
-  func testNOTAMFillFromProposal() throws {
-    let tabBar = AppLauncher(readableNOTAMs: true).launchAndCompleteSetup(emptyWeight: "4050")
-    let landing = tabBar.goToLanding()
+  @Test
+  func `fills a contamination NOTAM in from a downloaded NOTAM`() async throws {
+    let tabBar = try await AppLauncher(readableNOTAMs: true).launchAndCompleteSetup(
+      emptyWeight: "4050"
+    )
+    let landing = await tabBar.goToLanding()
 
-    landing.setupCalculation(runway: "30")
-    _ = landing.waitForLabel(of: landing.NOTAMSelector, toContain: "can fill in")
+    try await landing.setupCalculation(runway: "30")
+    _ = await landing.waitForLabel(of: landing.NOTAMSelector, toContain: "can fill in")
 
-    let notams = landing.openNOTAMs()
-    notams.fillFromFirstProposal()
-    XCTAssertTrue(
-      notams.fillBanner.wait(timeout: 2),
+    let notams = try await landing.openNOTAMs()
+    try await notams.fillFromFirstProposal()
+    try #require(
+      await notams.fillBanner.wait(timeout: 2),
       "The banner should say the editor was filled in"
     )
-    XCTAssertTrue(notams.rwyCCSlider.exists, "The FICON report's RwyCC should be filled in")
-    notams.goBack()
+    try #require(notams.rwyCCSlider.exists, "The FICON report's RwyCC should be filled in")
+    await notams.goBack()
 
-    let badgeLabel = landing.waitForLabel(of: landing.NOTAMSelector, toContain: "1 configured")
-    XCTAssertTrue(
+    let badgeLabel = await landing.waitForLabel(
+      of: landing.NOTAMSelector,
+      toContain: "1 configured"
+    )
+    try #require(
       badgeLabel.contains("1 configured"),
       "NOTAM button should show 1 configured after filling in, got: \"\(badgeLabel)\""
     )
   }
 
-  func testNOTAMFillObstacleFromProposal() throws {
-    let tabBar = AppLauncher(readableNOTAMs: true).launchAndCompleteSetup(emptyWeight: "4050")
-    let takeoff = tabBar.goToTakeoff()
+  @Test
+  func `fills an obstacle NOTAM in from a downloaded NOTAM`() async throws {
+    let tabBar = try await AppLauncher(readableNOTAMs: true).launchAndCompleteSetup(
+      emptyWeight: "4050"
+    )
+    let takeoff = await tabBar.goToTakeoff()
 
-    takeoff.setupCalculation(runway: "30")
-    _ = takeoff.waitForLabel(of: takeoff.NOTAMSelector, toContain: "can fill in")
+    try await takeoff.setupCalculation(runway: "30")
+    _ = await takeoff.waitForLabel(of: takeoff.NOTAMSelector, toContain: "can fill in")
 
-    let notams = takeoff.openNOTAMs()
-    notams.fillFromFirstProposal()
-    XCTAssertTrue(
-      notams.fillBanner.wait(timeout: 2),
+    let notams = try await takeoff.openNOTAMs()
+    try await notams.fillFromFirstProposal()
+    try #require(
+      await notams.fillBanner.wait(timeout: 2),
       "The banner should say the editor was filled in"
     )
     let height = notams.obstacleHeightField.value as? String ?? "",
       distance = notams.obstacleDistanceField.value as? String ?? ""
-    XCTAssertTrue(
+    try #require(
       height.contains("176"),
       "The obstacle's height above the departure end should be filled in, got \(height)"
     )
-    XCTAssertTrue(
+    try #require(
       distance.contains("0.4"),
       "The obstacle's distance should be filled in, got \(distance)"
     )
@@ -634,19 +646,23 @@ extension SF50_TOLDUITests {
 
   // MARK: - NOTAM Obstacle Tests
 
-  func testNOTAMObstacleTakeoff() throws {
-    let tabBar = AppLauncher().launchAndCompleteSetup(emptyWeight: "4550")
-    let takeoff = tabBar.goToTakeoff()
+  @Test
+  func `counts an obstacle NOTAM on takeoff`() async throws {
+    let tabBar = try await AppLauncher().launchAndCompleteSetup(emptyWeight: "4550")
+    let takeoff = await tabBar.goToTakeoff()
 
-    takeoff.setupCalculation()
+    try await takeoff.setupCalculation()
 
-    let notams = takeoff.openNOTAMs()
-    notams.setObstacleHeight("75")
-    notams.setObstacleDistance("0.5")
-    notams.goBack()
+    let notams = try await takeoff.openNOTAMs()
+    try await notams.setObstacleHeight("75")
+    try await notams.setObstacleDistance("0.5")
+    await notams.goBack()
 
-    let badgeLabel = takeoff.waitForLabel(of: takeoff.NOTAMSelector, toContain: "1 configured")
-    XCTAssertTrue(
+    let badgeLabel = await takeoff.waitForLabel(
+      of: takeoff.NOTAMSelector,
+      toContain: "1 configured"
+    )
+    try #require(
       badgeLabel.contains("1 configured"),
       "NOTAM button should show 1 configured after adding obstacle, got: \"\(badgeLabel)\""
     )
@@ -654,36 +670,35 @@ extension SF50_TOLDUITests {
 
   // MARK: - Airport Recents Tab Tests
 
-  func testAirportRecentsTab() throws {
-    let tabBar = AppLauncher().launchAndCompleteSetup(emptyWeight: "4550")
-    let takeoff = tabBar.goToTakeoff()
+  @Test
+  func `lists a selected airport under recents`() async throws {
+    let tabBar = try await AppLauncher().launchAndCompleteSetup(emptyWeight: "4550")
+    let takeoff = await tabBar.goToTakeoff()
 
-    let picker = takeoff.openAirportPicker()
-    picker.searchAndSelect("OAK")
+    let picker = try await takeoff.openAirportPicker()
+    try await picker.searchAndSelect("OAK")
 
-    let runwayPicker = takeoff.openRunwayPicker()
-    runwayPicker.selectRunway("28R")
+    let runwayPicker = try await takeoff.openRunwayPicker()
+    try await runwayPicker.selectRunway("28R")
 
-    let picker2 = takeoff.openAirportPicker()
-    picker2.switchToRecents()
+    let picker2 = try await takeoff.openAirportPicker()
+    try await picker2.switchToRecents()
 
-    XCTAssertTrue(
-      picker2.isAirportVisible("OAK"),
-      "OAK should appear in recents"
-    )
+    try #require(picker2.isAirportVisible("OAK"), "OAK should appear in recents")
   }
 
   // MARK: - Airport Search Variations Tests
 
-  func testAirportSearchVariations() throws {
-    let tabBar = AppLauncher().launchAndCompleteSetup(emptyWeight: "4550")
-    let takeoff = tabBar.goToTakeoff()
+  @Test
+  func `finds an airport by its identifier and none for nonsense`() async throws {
+    let tabBar = try await AppLauncher().launchAndCompleteSetup(emptyWeight: "4550")
+    let takeoff = await tabBar.goToTakeoff()
 
-    let picker = takeoff.openAirportPicker()
-    picker.search(for: "1C9")
+    let picker = try await takeoff.openAirportPicker()
+    try await picker.search(for: "1C9")
 
-    XCTAssertTrue(
-      picker.app.buttons["airportRow-1C9"].firstMatch.wait(timeout: 3),
+    try #require(
+      await picker.app.buttons["airportRow-1C9"].firstMatch.wait(timeout: 3),
       "1C9 should appear in search results"
     )
 
@@ -692,20 +707,21 @@ extension SF50_TOLDUITests {
     searchField.typeText("ZZZZZ")
 
     let staleRow = picker.app.buttons["airportRow-1C9"].firstMatch
-    if staleRow.exists { _ = staleRow.waitForNonExistence(timeout: 2) }
+    if staleRow.exists { _ = await staleRow.waitUntilGone(timeout: 2) }
 
-    XCTAssertEqual(picker.airportRowCount(), 0, "No airports should match ZZZZZ")
+    #expect(picker.airportRowCount() == 0, "No airports should match ZZZZZ")
   }
 
   // MARK: - Payload Change Impact Tests
 
-  func testPayloadChangeImpact() throws {
-    let tabBar = AppLauncher().launchAndCompleteSetup(emptyWeight: "4550")
-    let takeoff = tabBar.goToTakeoff()
+  @Test
+  func `lengthens takeoff distance with a heavier payload`() async throws {
+    let tabBar = try await AppLauncher().launchAndCompleteSetup(emptyWeight: "4550")
+    let takeoff = await tabBar.goToTakeoff()
 
-    takeoff.setupCalculation(payload: "450")
+    try await takeoff.setupCalculation(payload: "450")
 
-    let baselineDistance = takeoff.distanceValue
+    let baselineDistance = await takeoff.distanceValue
 
     // Scroll up to reach the payload field at the top of the form
     let collectionView = takeoff.app.performanceInputs
@@ -715,15 +731,14 @@ extension SF50_TOLDUITests {
       let end = collectionView.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
       start.press(forDuration: 0.01, thenDragTo: end)
     }
-    takeoff.setPayload("1000")
+    try await takeoff.setPayload("1000")
 
-    _ = takeoff.app.staticTexts["takeoffDistanceValue"].wait(timeout: 5)
-    let heavierDistance = takeoff.distanceValue
+    _ = await takeoff.app.staticTexts["takeoffDistanceValue"].wait(timeout: 5)
+    let heavierDistance = await takeoff.distanceValue
 
     if let baselineDistance, let heavierDistance {
-      XCTAssertGreaterThan(
-        heavierDistance,
-        baselineDistance,
+      #expect(
+        heavierDistance > baselineDistance,
         "Heavier payload should result in longer takeoff distance"
       )
     }
@@ -731,24 +746,24 @@ extension SF50_TOLDUITests {
 
   // MARK: - Empty Weight Change Impact Tests
 
-  func testEmptyWeightChangeInSettings() throws {
-    let tabBar = AppLauncher().launchAndCompleteSetup(emptyWeight: "4550")
-    let takeoff = tabBar.goToTakeoff()
+  @Test
+  func `lengthens takeoff distance with a higher empty weight`() async throws {
+    let tabBar = try await AppLauncher().launchAndCompleteSetup(emptyWeight: "4550")
+    let takeoff = await tabBar.goToTakeoff()
 
-    takeoff.setupCalculation()
-    let baselineDistance = takeoff.distanceValue
+    try await takeoff.setupCalculation()
+    let baselineDistance = await takeoff.distanceValue
 
-    let settings = tabBar.goToSettings()
-    settings.setEmptyWeight("5000")
-    settings.dismissKeyboard()
+    let settings = await tabBar.goToSettings()
+    try await settings.setEmptyWeight("5000")
+    await settings.dismissKeyboard()
 
-    let takeoff2 = tabBar.goToTakeoff()
-    let heavierDistance = takeoff2.distanceValue
+    let takeoff2 = await tabBar.goToTakeoff()
+    let heavierDistance = await takeoff2.distanceValue
 
     if let baselineDistance, let heavierDistance {
-      XCTAssertGreaterThan(
-        heavierDistance,
-        baselineDistance,
+      #expect(
+        heavierDistance > baselineDistance,
         "Higher empty weight should result in longer takeoff distance"
       )
     }
@@ -756,467 +771,460 @@ extension SF50_TOLDUITests {
 
   // MARK: - VREF Additive Impact Tests
 
-  func testVREFAdditiveImpact() throws {
-    let tabBar = AppLauncher().launchAndCompleteSetup(emptyWeight: "4050")
-    let landing = tabBar.goToLanding()
+  @Test
+  func `lengthens landing distance with a VREF additive`() async throws {
+    let tabBar = try await AppLauncher().launchAndCompleteSetup(emptyWeight: "4050")
+    let landing = await tabBar.goToLanding()
 
-    landing.setupCalculation()
+    try await landing.setupCalculation()
 
-    let baselineDistance = landing.landingDistanceValue
+    let baselineDistance = await landing.landingDistanceValue
 
-    landing.setVREFAdditive("10")
+    try await landing.setVREFAdditive("10")
 
-    _ = landing.app.staticTexts["landingDistanceValue"].wait(timeout: 5)
-    let additiveDistance = landing.landingDistanceValue
+    _ = await landing.app.staticTexts["landingDistanceValue"].wait(timeout: 5)
+    let additiveDistance = await landing.landingDistanceValue
 
     if let baselineDistance, let additiveDistance {
-      XCTAssertGreaterThan(
-        additiveDistance,
-        baselineDistance,
-        "VREF additive should increase landing distance"
-      )
+      #expect(additiveDistance > baselineDistance, "VREF additive should increase landing distance")
     }
   }
 
   // MARK: - Time Zone Display Tests
 
-  func testTimeZoneDisplayToggle() throws {
-    let tabBar = AppLauncher(favoriteAirportIDs: ["OAK"])
+  @Test
+  func `switches the time zone display`() async throws {
+    let tabBar = try await AppLauncher(favoriteAirportIDs: ["OAK"])
       .launchAndCompleteSetup(emptyWeight: "4550")
-    let settings = tabBar.goToSettings()
+    let settings = await tabBar.goToSettings()
 
-    settings.selectTimeZone("Airport Local")
+    try await settings.selectTimeZone("Airport Local")
 
-    let takeoff = tabBar.goToTakeoff()
+    let takeoff = await tabBar.goToTakeoff()
 
     // Select the seeded favorite rather than searching: a `.searchable` keyboard
     // left up by Search detaches onto the next screen on iOS 26 and covers the tab
     // bar, swallowing the following tab switch. Favorites needs no keyboard.
-    let picker = takeoff.openAirportPicker()
-    picker.switchToFavorites()
-    picker.selectAirport("OAK")
+    let picker = try await takeoff.openAirportPicker()
+    try await picker.switchToFavorites()
+    try await picker.selectAirport("OAK")
 
     let dateSelector = takeoff.app.buttons["dateSelector"]
-    if dateSelector.wait(timeout: 2) {
-      XCTAssertTrue(dateSelector.exists, "Date selector should show time")
+    if await dateSelector.wait(timeout: 2) {
+      try #require(dateSelector.exists, "Date selector should show time")
     }
 
-    let settings2 = tabBar.goToSettings()
-    settings2.selectTimeZone("UTC")
+    let settings2 = await tabBar.goToSettings()
+    try await settings2.selectTimeZone("UTC")
 
-    let takeoff2 = tabBar.goToTakeoff()
+    let takeoff2 = await tabBar.goToTakeoff()
     // The Takeoff form can retain a scrolled-down position from the earlier
     // visit, and a SwiftUI List does not reliably honor a status-bar
     // scroll-to-top, so scroll directly to the Payload field to confirm the
     // Takeoff tab is showing.
-    let payloadField = takeoff2.scrollToElement(takeoff2.payloadField)
-    XCTAssertNotNil(payloadField, "Should still be on Takeoff tab")
+    _ = try #require(
+      await takeoff2.scrollToElement(takeoff2.payloadField),
+      "Should still be on Takeoff tab"
+    )
   }
 
   // MARK: - New Tests
 
-  func testLandingResultsValueCorrectness() throws {
-    let tabBar = AppLauncher().launchAndCompleteSetup(emptyWeight: "4050")
-    let landing = tabBar.goToLanding()
+  @Test
+  func `computes landing results`() async throws {
+    let tabBar = try await AppLauncher().launchAndCompleteSetup(emptyWeight: "4050")
+    let landing = await tabBar.goToLanding()
 
-    landing.setupCalculation(payload: "450", fuel: "0", airport: "OAK", runway: "28R")
+    try await landing.setupCalculation(payload: "450", fuel: "0", airport: "OAK", runway: "28R")
 
-    XCTAssertFalse(landing.VREFValue.isEmpty, "VREF should have a value")
-    XCTAssertNotNil(landing.landingGroundRunValue, "Landing ground run should have a value")
-    let landingDistance = try XCTUnwrap(
-      landing.landingDistanceValue,
+    try #require(await !landing.VREFValue.isEmpty, "VREF should have a value")
+    #expect(await landing.landingGroundRunValue != nil, "Landing ground run should have a value")
+    let landingDistance = try #require(
+      await landing.landingDistanceValue,
       "Landing distance should have a value"
     )
-    XCTAssertEqual(landingDistance, 1769, accuracy: 40)
+    #expect(abs(landingDistance - 1769) <= 40)
 
-    let goAroundGradient = landing.goAroundClimbGradient
-    XCTAssertTrue(
+    let goAroundGradient = await landing.goAroundClimbGradient
+    try #require(
       goAroundGradient.contains("Yes") || goAroundGradient.contains("No"),
       "Go-around climb gradient should indicate Yes or No"
     )
   }
 
-  func testTakeoffResultsValueCorrectness() throws {
-    let tabBar = AppLauncher().launchAndCompleteSetup(emptyWeight: "4550")
-    let takeoff = tabBar.goToTakeoff()
+  @Test
+  func `computes takeoff results`() async throws {
+    let tabBar = try await AppLauncher().launchAndCompleteSetup(emptyWeight: "4550")
+    let takeoff = await tabBar.goToTakeoff()
 
-    takeoff.setupCalculation(payload: "450", fuel: "0", airport: "OAK", runway: "28R")
+    try await takeoff.setupCalculation(payload: "450", fuel: "0", airport: "OAK", runway: "28R")
 
-    let groundRun = try XCTUnwrap(takeoff.groundRunValue, "Ground run should have a value")
-    let distance = try XCTUnwrap(takeoff.distanceValue, "Distance should have a value")
-    XCTAssertEqual(groundRun, 1798, accuracy: 40)
-    XCTAssertEqual(distance, 2643, accuracy: 40)
+    let groundRun = try #require(await takeoff.groundRunValue, "Ground run should have a value")
+    let distance = try #require(await takeoff.distanceValue, "Distance should have a value")
+    #expect(abs(groundRun - 1798) <= 40)
+    #expect(abs(distance - 2643) <= 40)
 
-    let gradientText = takeoff.vxClimbGradient
-    XCTAssertFalse(gradientText.isEmpty, "Vx climb gradient should have a value")
+    let gradientText = await takeoff.vxClimbGradient
+    try #require(!gradientText.isEmpty, "Vx climb gradient should have a value")
 
-    let rateText = takeoff.vxClimbRate
-    XCTAssertFalse(rateText.isEmpty, "Vx climb rate should have a value")
+    let rateText = await takeoff.vxClimbRate
+    try #require(!rateText.isEmpty, "Vx climb rate should have a value")
   }
 
-  func testNOTAMClearMultipleResetsBadge() throws {
-    let tabBar = AppLauncher().launchAndCompleteSetup(emptyWeight: "4050")
-    let landing = tabBar.goToLanding()
+  @Test
+  func `resets the NOTAM badge when all NOTAMs are cleared`() async throws {
+    let tabBar = try await AppLauncher().launchAndCompleteSetup(emptyWeight: "4050")
+    let landing = await tabBar.goToLanding()
 
-    landing.setupCalculation()
+    try await landing.setupCalculation()
 
     // Set runway shortening + contamination
-    let notams = landing.openNOTAMs()
-    notams.setRunwayShortening("500")
-    notams.selectContamination("Water/Slush")
-    notams.goBack()
+    let notams = try await landing.openNOTAMs()
+    try await notams.setRunwayShortening("500")
+    try await notams.selectContamination("Water/Slush")
+    await notams.goBack()
 
-    let badgeLabel = landing.waitForLabel(of: landing.NOTAMSelector, toContain: "2 configured")
-    XCTAssertTrue(
+    let badgeLabel = await landing.waitForLabel(
+      of: landing.NOTAMSelector,
+      toContain: "2 configured"
+    )
+    try #require(
       badgeLabel.contains("2 configured"),
       "NOTAM badge should show 2 configured, got: \"\(badgeLabel)\""
     )
 
     // Clear all
-    let notams2 = landing.openNOTAMs()
-    notams2.clearAllNOTAMs()
+    let notams2 = try await landing.openNOTAMs()
+    try await notams2.clearAllNOTAMs()
 
-    let clearedBadge = landing.waitForLabel(of: landing.NOTAMSelector, toContain: "NOTAMs")
-    XCTAssertFalse(
-      clearedBadge.contains("2 configured"),
+    let clearedBadge = await landing.waitForLabel(of: landing.NOTAMSelector, toContain: "NOTAMs")
+    try #require(
+      !(clearedBadge.contains("2 configured")),
       "NOTAM badge should not show 2 configured after clearing, got: \(clearedBadge)"
     )
   }
 
-  func testRunwayPickerShowsCorrectWindComponents() throws {
-    let tabBar = AppLauncher().launchAndCompleteSetup(emptyWeight: "4550")
-    let takeoff = tabBar.goToTakeoff()
+  @Test
+  func `labels each runway with its wind components`() async throws {
+    let tabBar = try await AppLauncher().launchAndCompleteSetup(emptyWeight: "4550")
+    let takeoff = await tabBar.goToTakeoff()
 
-    takeoff.setPayload("450")
-    takeoff.setFuel("0")
+    try await takeoff.setPayload("450")
+    try await takeoff.setFuel("0")
 
-    let picker = takeoff.openAirportPicker()
-    picker.searchAndSelect("OAK")
+    let picker = try await takeoff.openAirportPicker()
+    try await picker.searchAndSelect("OAK")
 
     // Set weather with known wind (350@15)
-    let weather = takeoff.openWeatherPicker()
-    weather.setWeather(
+    let weather = try await takeoff.openWeatherPicker()
+    try await weather.setWeather(
       windDirection: "350",
       windSpeed: "15",
       temperature: "21",
       altimeter: "30.05"
     )
-    weather.goBack()
+    await weather.goBack()
 
     // Open runway picker and check 28R label for wind component info
-    let runwayPicker = takeoff.openRunwayPicker()
+    let runwayPicker = try await takeoff.openRunwayPicker()
     let label = runwayPicker.runwayRowLabel("28R")
 
     // 28R heading ≈ 280°, wind from 350° means a crosswind component
     // The label should contain wind component information
-    XCTAssertFalse(label.isEmpty, "Runway row label should have content")
+    try #require(!label.isEmpty, "Runway row label should have content")
   }
 
-  func testScenarioFieldsPersistAfterNavigation() async throws {
-    let tabBar = AppLauncher().launchAndCompleteSetup(emptyWeight: "4550")
-    let settings = tabBar.goToSettings()
-    let scenarios = settings.openScenarios()
+  @Test
+  func `keeps a scenario's fields after navigating away`() async throws {
+    let tabBar = try await AppLauncher().launchAndCompleteSetup(emptyWeight: "4550")
+    let settings = await tabBar.goToSettings()
+    let scenarios = try await settings.openScenarios()
 
-    let detail = scenarios.addScenario()
-    detail.setName("Persist Test")
-    detail.setOATDelta("15")
-    detail.setWeightDelta("200")
-    detail.goBack()
+    let detail = try await scenarios.addScenario()
+    try await detail.setName("Persist Test")
+    try await detail.setOATDelta("15")
+    try await detail.setWeightDelta("200")
+    await detail.goBack()
 
     // Reopen and verify
-    let detail2 = scenarios.openScenario("Persist Test")
-    XCTAssertTrue(
-      detail2.nameField.wait(timeout: 2),
-      "Name field should exist"
-    )
+    let detail2 = try await scenarios.openScenario("Persist Test")
+    try #require(await detail2.nameField.wait(timeout: 2), "Name field should exist")
 
     let nameValue = detail2.nameField.value as? String ?? ""
-    XCTAssertEqual(nameValue, "Persist Test", "Scenario name should persist")
+    #expect(nameValue == "Persist Test", "Scenario name should persist")
 
     let oatValue = detail2.OATDeltaField.value as? String ?? ""
-    XCTAssertTrue(
-      oatValue.contains("15"),
-      "OAT delta should persist, got: \(oatValue)"
-    )
+    try #require(oatValue.contains("15"), "OAT delta should persist, got: \(oatValue)")
 
-    detail2.goBack()
+    await detail2.goBack()
 
     // Cleanup
     await scenarios.deleteScenario("Persist Test")
   }
 
-  func testRestoreDefaultScenariosReturnsDefaults() throws {
+  @Test
+  func `restores the default scenarios`() async throws {
     // Launch without default scenarios so the Restore button is immediately visible
-    let tabBar = AppLauncher(skipScenarioSeeding: true)
+    let tabBar = try await AppLauncher(skipScenarioSeeding: true)
       .launchAndCompleteSetup(emptyWeight: "4550")
-    let settings = tabBar.goToSettings()
-    let scenarios = settings.openScenarios()
+    let settings = await tabBar.goToSettings()
+    let scenarios = try await settings.openScenarios()
 
-    scenarios.tapRestoreDefaults()
+    try scenarios.tapRestoreDefaults()
 
     // Verify a known default scenario reappears
-    XCTAssertTrue(
-      scenarios.scenarioExists("OAT +10\u{00B0}C"),
+    try #require(
+      await scenarios.scenarioExists("OAT +10\u{00B0}C"),
       "Default scenario should appear after restore"
     )
   }
 
-  func testPerformanceModelImpactOnResults() throws {
+  @Test
+  func `gives different distances under the tabular and regression models`() async throws {
     // Use weight between AFM grid points (5000, 5500 lbs) to maximize model divergence
-    let tabBar = AppLauncher().launchAndCompleteSetup(emptyWeight: "4550")
-    let takeoff = tabBar.goToTakeoff()
-    takeoff.setupCalculation(payload: "700")
-    let tabularDistance = takeoff.distanceValue
+    let tabBar = try await AppLauncher().launchAndCompleteSetup(emptyWeight: "4550")
+    let takeoff = await tabBar.goToTakeoff()
+    try await takeoff.setupCalculation(payload: "700")
+    let tabularDistance = await takeoff.distanceValue
 
     // Relaunch with Regression model
-    let tabBar2 = AppLauncher(useRegressionModel: true)
+    let tabBar2 = try await AppLauncher(useRegressionModel: true)
       .launchAndCompleteSetup(emptyWeight: "4550")
-    let takeoff2 = tabBar2.goToTakeoff()
-    takeoff2.setupCalculation(payload: "700")
-    let regressionDistance = takeoff2.distanceValue
+    let takeoff2 = await tabBar2.goToTakeoff()
+    try await takeoff2.setupCalculation(payload: "700")
+    let regressionDistance = await takeoff2.distanceValue
 
     if let tabularDistance, let regressionDistance {
-      XCTAssertNotEqual(
-        tabularDistance,
-        regressionDistance,
-        accuracy: 1,
+      #expect(
+        abs(tabularDistance - regressionDistance) > 1,
         "Tabular (\(tabularDistance)) and Regression (\(regressionDistance)) distances should differ"
       )
     }
   }
 
-  func testAllUnitsPersistAcrossNavigation() throws {
-    let tabBar = AppLauncher().launchAndCompleteSetup(emptyWeight: "4550")
-    let settings = tabBar.goToSettings()
-    let units = settings.openUnits()
+  @Test
+  func `keeps the selected units after navigating away`() async throws {
+    let tabBar = try await AppLauncher().launchAndCompleteSetup(emptyWeight: "4550")
+    let settings = await tabBar.goToSettings()
+    let units = try await settings.openUnits()
 
-    units.selectWeight("Kilograms (kg)")
-    units.selectTemperature("Fahrenheit (°F)")
-    units.selectPressure("Hectopascals (hPa)")
-    units.selectFuelVolume("Liters (L)")
+    try await units.selectWeight("Kilograms (kg)")
+    try await units.selectTemperature("Fahrenheit (°F)")
+    try await units.selectPressure("Hectopascals (hPa)")
+    try await units.selectFuelVolume("Liters (L)")
 
-    units.goBack()
+    await units.goBack()
 
     // Navigate to takeoff and back to units
-    _ = tabBar.goToTakeoff()
-    let settings2 = tabBar.goToSettings()
-    let units2 = settings2.openUnits()
+    _ = await tabBar.goToTakeoff()
+    let settings2 = await tabBar.goToSettings()
+    let units2 = try await settings2.openUnits()
 
-    XCTAssertTrue(
-      units2.weightPickerLabel.contains("Kilograms"),
+    try #require(
+      await units2.weightPickerLabel.contains("Kilograms"),
       "Weight should persist as Kilograms"
     )
-    XCTAssertTrue(
-      units2.temperaturePickerLabel.contains("Fahrenheit"),
+    try #require(
+      await units2.temperaturePickerLabel.contains("Fahrenheit"),
       "Temperature should persist as Fahrenheit"
     )
-    XCTAssertTrue(
-      units2.pressurePickerLabel.contains("Hectopascals"),
+    try #require(
+      await units2.pressurePickerLabel.contains("Hectopascals"),
       "Pressure should persist as Hectopascals"
     )
-    XCTAssertTrue(
-      units2.fuelVolumePickerLabel.contains("Liters"),
+    try #require(
+      await units2.fuelVolumePickerLabel.contains("Liters"),
       "Fuel volume should persist as Liters"
     )
   }
 
-  func testUseAFMSafetyFactorsResetsValues() throws {
-    let tabBar = AppLauncher().launchAndCompleteSetup(emptyWeight: "4550")
-    let settings = tabBar.goToSettings()
+  @Test
+  func `resets the safety factors to the AFM values`() async throws {
+    let tabBar = try await AppLauncher().launchAndCompleteSetup(emptyWeight: "4550")
+    let settings = await tabBar.goToSettings()
 
-    settings.setSafetyFactorDry("1.5")
-    settings.dismissKeyboard()
+    try await settings.setSafetyFactorDry("1.5")
+    await settings.dismissKeyboard()
 
     // Tap "Use AFM Safety Factors" button
     let useDefaultButton = settings.useDefaultFactorsButton
-    let defaultButton = try XCTUnwrap(
-      settings.scrollToElement(useDefaultButton),
+    let defaultButton = try #require(
+      await settings.scrollToElement(useDefaultButton),
       "Use AFM Safety Factors button should exist"
     )
     defaultButton.tap()
 
     // Verify values reset to AFM defaults (1.67 dry, 1.92 contaminated)
     let dryValue = settings.safetyFactorDryField.value as? String ?? ""
-    XCTAssertTrue(
+    try #require(
       dryValue.contains("1.67"),
       "Safety factor dry should reset to 1.67, got: \(dryValue)"
     )
 
     let contaminatedValue = settings.safetyFactorContaminatedField.value as? String ?? ""
-    XCTAssertTrue(
+    try #require(
       contaminatedValue.contains("1.92"),
       "Safety factor contaminated should reset to 1.92, got: \(contaminatedValue)"
     )
   }
 
-  func testWeatherChangesUpdateResults() throws {
-    let tabBar = AppLauncher().launchAndCompleteSetup(emptyWeight: "4550")
-    let takeoff = tabBar.goToTakeoff()
+  @Test
+  func `lengthens takeoff distance in hotter weather`() async throws {
+    let tabBar = try await AppLauncher().launchAndCompleteSetup(emptyWeight: "4550")
+    let takeoff = await tabBar.goToTakeoff()
 
-    takeoff.setupCalculation()
+    try await takeoff.setupCalculation()
 
-    let baselineDistance = takeoff.distanceValue
+    let baselineDistance = await takeoff.distanceValue
 
     // Change temperature to 40°C (hotter)
-    let weather = takeoff.openWeatherPicker()
-    weather.setTemperature("40")
-    weather.goBack()
+    let weather = try await takeoff.openWeatherPicker()
+    try await weather.setTemperature("40")
+    await weather.goBack()
 
-    let hotterDistance = takeoff.distanceValue
+    let hotterDistance = await takeoff.distanceValue
 
     if let baselineDistance, let hotterDistance {
-      XCTAssertGreaterThan(
-        hotterDistance,
-        baselineDistance,
+      #expect(
+        hotterDistance > baselineDistance,
         "Hotter temperature should result in longer takeoff distance"
       )
     }
   }
 
-  func testFlapSettingImpactOnAllLandingValues() throws {
-    let tabBar = AppLauncher().launchAndCompleteSetup(emptyWeight: "4050")
-    let landing = tabBar.goToLanding()
+  @Test
+  func `changes the landing values with the flap setting`() async throws {
+    let tabBar = try await AppLauncher().launchAndCompleteSetup(emptyWeight: "4050")
+    let landing = await tabBar.goToLanding()
 
-    landing.setupCalculation()
+    try await landing.setupCalculation()
 
     // Record Flaps 100% values
-    let flaps100GroundRun = landing.landingGroundRunValue
-    let flaps100Distance = landing.landingDistanceValue
+    let flaps100GroundRun = await landing.landingGroundRunValue
+    let flaps100Distance = await landing.landingDistanceValue
 
     if let flaps100Distance {
-      XCTAssertEqual(flaps100Distance, 1769.0, accuracy: 40, "Flaps 100% distance")
+      #expect(abs(flaps100Distance - 1769.0) <= 40, "Flaps 100% distance")
     }
 
     // Switch to Flaps 50%
-    landing.selectFlaps("Flaps 50%")
-    let flaps50GroundRun = landing.landingGroundRunValue
-    let flaps50Distance = landing.landingDistanceValue
+    try await landing.selectFlaps("Flaps 50%")
+    let flaps50GroundRun = await landing.landingGroundRunValue
+    let flaps50Distance = await landing.landingDistanceValue
 
     if let flaps100GroundRun, let flaps50GroundRun {
-      XCTAssertGreaterThan(
-        flaps50GroundRun,
-        flaps100GroundRun,
+      #expect(
+        flaps50GroundRun > flaps100GroundRun,
         "Flaps 50% should have longer ground run than Flaps 100%"
       )
     }
     if let flaps100Distance, let flaps50Distance {
-      XCTAssertGreaterThan(
-        flaps50Distance,
-        flaps100Distance,
+      #expect(
+        flaps50Distance > flaps100Distance,
         "Flaps 50% should have longer distance than Flaps 100%"
       )
     }
 
     // The AFM gives Flaps Up only as 38% over the Flaps 50% landing distance,
     // with no ground run.
-    landing.selectFlaps("Flaps Up")
-    XCTAssertNil(landing.landingGroundRunValue, "Flaps Up should have no ground run")
+    try await landing.selectFlaps("Flaps Up")
+    #expect(await landing.landingGroundRunValue == nil, "Flaps Up should have no ground run")
 
-    let flapsUpDistance = landing.landingDistanceValue
+    let flapsUpDistance = await landing.landingDistanceValue
     if let flaps50Distance, let flapsUpDistance {
-      XCTAssertEqual(
-        flapsUpDistance,
-        flaps50Distance * 1.38,
-        accuracy: 5,
+      #expect(
+        abs(flapsUpDistance - (flaps50Distance * 1.38)) <= 5,
         "Flaps Up distance should be 38% over Flaps 50%"
       )
     }
   }
 
-  func testClimbIceProtectionReducesPerformance() throws {
-    let tabBar = AppLauncher().launchAndCompleteSetup(emptyWeight: "4550")
-    let climb = tabBar.goToClimb()
+  @Test
+  func `reduces climb performance with ice protection on`() async throws {
+    let tabBar = try await AppLauncher().launchAndCompleteSetup(emptyWeight: "4550")
+    let climb = await tabBar.goToClimb()
 
     // Use mid-range altitude where ice protection has a clear impact on climb rate
-    climb.adjustFuel(to: 0.5)
-    climb.adjustAltitude(to: 0.4)
+    try await climb.adjustFuel(to: 0.5)
+    try climb.adjustAltitude(to: 0.4)
 
-    XCTAssertTrue(
-      climb.rateValue.wait(timeout: 2),
-      "Climb rate should be displayed"
-    )
+    try #require(await climb.rateValue.wait(timeout: 2), "Climb rate should be displayed")
     let baselineRate = climb.rateLabel
 
     // Toggle ice protection on (may scroll the view)
-    climb.toggleIceProtection()
+    try await climb.toggleIceProtection()
 
     // Scroll back to make the rate value visible
     climb.app.scrollToTop()
 
     // On some devices ice protection may push the rate offscale (losing the
     // identifier). Either a changed value or offscale proves performance impact.
-    if climb.rateValue.wait(timeout: 3) {
-      let iceProtectionRate = climb.waitForLabelChange(
+    if await climb.rateValue.wait(timeout: 3) {
+      let iceProtectionRate = await climb.waitForLabelChange(
         climb.rateValue,
         from: baselineRate,
         timeout: 5
       )
-      XCTAssertNotEqual(
-        baselineRate,
-        iceProtectionRate,
-        "Climb rate should change with ice protection"
-      )
+      #expect(baselineRate != iceProtectionRate, "Climb rate should change with ice protection")
     } else {
       let offscale = climb.app.staticTexts["Offscale high"]
-      XCTAssertTrue(
-        offscale.exists,
-        "Climb rate should change or go offscale with ice protection"
-      )
+      try #require(offscale.exists, "Climb rate should change or go offscale with ice protection")
     }
   }
 
   // MARK: - Weather Mode Tests
 
-  func testWeatherDownloadedMode() throws {
-    let tabBar = AppLauncher(weatherMode: .NWS).launchAndCompleteSetup(emptyWeight: "4550")
-    let takeoff = tabBar.goToTakeoff()
+  @Test
+  func `prefills the downloaded weather`() async throws {
+    let tabBar = try await AppLauncher(weatherMode: .NWS).launchAndCompleteSetup(
+      emptyWeight: "4550"
+    )
+    let takeoff = await tabBar.goToTakeoff()
 
-    let picker = takeoff.openAirportPicker()
-    picker.searchAndSelect("OAK")
+    let picker = try await takeoff.openAirportPicker()
+    try await picker.searchAndSelect("OAK")
 
-    let weather = takeoff.openWeatherPicker()
+    let weather = try await takeoff.openWeatherPicker()
 
     let nwsLabel = takeoff.app.staticTexts["Using downloaded weather from NWS"]
-    _ = weather.scrollToElement(nwsLabel)
-    XCTAssertTrue(
-      nwsLabel.wait(timeout: 5),
-      "NWS weather source label should appear"
-    )
+    _ = await weather.scrollToElement(nwsLabel)
+    try #require(await nwsLabel.wait(timeout: 5), "NWS weather source label should appear")
 
     let windDir = weather.windDirectionField.value as? String ?? ""
-    XCTAssertTrue(windDir.contains("350"), "Wind direction should be pre-populated with 350")
+    try #require(windDir.contains("350"), "Wind direction should be pre-populated with 350")
   }
 
-  func testWeatherErrorMode() throws {
-    let tabBar = AppLauncher(weatherMode: .error).launchAndCompleteSetup(emptyWeight: "4550")
-    let takeoff = tabBar.goToTakeoff()
+  @Test
+  func `reports a weather download error`() async throws {
+    let tabBar = try await AppLauncher(weatherMode: .error).launchAndCompleteSetup(
+      emptyWeight: "4550"
+    )
+    let takeoff = await tabBar.goToTakeoff()
 
-    let picker = takeoff.openAirportPicker()
-    picker.searchAndSelect("OAK")
+    let picker = try await takeoff.openAirportPicker()
+    try await picker.searchAndSelect("OAK")
 
-    _ = takeoff.openWeatherPicker()
+    _ = try await takeoff.openWeatherPicker()
 
     let errorLabel = takeoff.app.staticTexts.matching(
       NSPredicate(format: "label CONTAINS[c] 'load weather'")
     ).firstMatch
-    XCTAssertTrue(
-      errorLabel.wait(timeout: 5),
-      "Weather error label should appear"
-    )
+    try #require(await errorLabel.wait(timeout: 5), "Weather error label should appear")
 
     let tryAgainButton = takeoff.app.buttons["updateWeatherButton"]
-    XCTAssertTrue(tryAgainButton.exists, "Update weather button should appear")
+    try #require(tryAgainButton.exists, "Update weather button should appear")
   }
 
-  func testWeatherUserEnteredMode() throws {
-    let tabBar = AppLauncher().launchAndCompleteSetup(emptyWeight: "4550")
-    let takeoff = tabBar.goToTakeoff()
+  @Test
+  func `labels user-entered weather as custom`() async throws {
+    let tabBar = try await AppLauncher().launchAndCompleteSetup(emptyWeight: "4550")
+    let takeoff = await tabBar.goToTakeoff()
 
-    let picker = takeoff.openAirportPicker()
-    picker.searchAndSelect("OAK")
+    let picker = try await takeoff.openAirportPicker()
+    try await picker.searchAndSelect("OAK")
 
-    let weather = takeoff.openWeatherPicker()
-    weather.setWeather(
+    let weather = try await takeoff.openWeatherPicker()
+    try await weather.setWeather(
       windDirection: "180",
       windSpeed: "10",
       temperature: "25",
@@ -1224,71 +1232,71 @@ extension SF50_TOLDUITests {
     )
 
     let customLabel = takeoff.app.staticTexts["Using your custom weather"]
-    _ = weather.scrollToElement(customLabel)
-    XCTAssertTrue(
-      customLabel.wait(timeout: 5),
-      "Custom weather label should appear"
-    )
+    _ = await weather.scrollToElement(customLabel)
+    try #require(await customLabel.wait(timeout: 5), "Custom weather label should appear")
 
     let downloadButton = takeoff.app.buttons["updateWeatherButton"]
-    XCTAssertTrue(downloadButton.exists, "Use Downloaded Weather button should appear")
+    try #require(downloadButton.exists, "Use Downloaded Weather button should appear")
   }
 
   // MARK: - Runway Map Tests
 
-  func testTakeoffMapDisplaysRunway() throws {
-    let tabBar = AppLauncher().launchAndCompleteSetup(emptyWeight: "4550")
-    let takeoff = tabBar.goToTakeoff()
+  @Test
+  func `shows the takeoff runway map`() async throws {
+    let tabBar = try await AppLauncher().launchAndCompleteSetup(emptyWeight: "4550")
+    let takeoff = await tabBar.goToTakeoff()
 
-    takeoff.setupCalculation(payload: "450", fuel: "0", airport: "OAK", runway: "28R")
+    try await takeoff.setupCalculation(payload: "450", fuel: "0", airport: "OAK", runway: "28R")
 
-    let map = takeoff.openTakeoffMap()
-    XCTAssertTrue(
-      map.isDisplayed(runway: "28R"),
+    let map = try await takeoff.openTakeoffMap()
+    try #require(
+      await map.isDisplayed(runway: "28R"),
       "Runway map should appear for a takeoff with a valid ground run"
     )
-    map.goBack()
+    await map.goBack()
   }
 
-  func testLandingMapDisplaysRunway() throws {
-    let tabBar = AppLauncher().launchAndCompleteSetup(emptyWeight: "4050")
-    let landing = tabBar.goToLanding()
+  @Test
+  func `shows the landing runway map`() async throws {
+    let tabBar = try await AppLauncher().launchAndCompleteSetup(emptyWeight: "4050")
+    let landing = await tabBar.goToLanding()
 
-    landing.setupCalculation(payload: "450", fuel: "0", airport: "OAK", runway: "28R")
+    try await landing.setupCalculation(payload: "450", fuel: "0", airport: "OAK", runway: "28R")
 
-    let map = landing.openLandingMap()
-    XCTAssertTrue(
-      map.isDisplayed(runway: "28R"),
+    let map = try await landing.openLandingMap()
+    try #require(
+      await map.isDisplayed(runway: "28R"),
       "Runway map should appear for a landing with a valid ground run"
     )
-    map.goBack()
+    await map.goBack()
   }
 
   // MARK: - Nav Data Loader Tests
 
-  func testStaleNavDataOffersDeferral() throws {
+  @Test
+  func `offers to defer stale nav data`() async throws {
     // Seed an expired NASR cycle so the loader gates the app on launch. The
     // download itself needs the network and is out of scope here; this verifies
     // the consent screen appears and that deferring proceeds into the app.
-    let welcome = AppLauncher(staleNavData: true).launch()
-    welcome.waitForReady()
-    welcome.selectModel("G1")
-    welcome.setEmptyWeight("4550")
+    let welcome = await AppLauncher(staleNavData: true).launch()
+    try await welcome.waitForReady()
+    try await welcome.selectModel("G1")
+    try await welcome.setEmptyWeight("4550")
 
-    let consent = welcome.tapContinueExpectingConsent()
-    XCTAssertTrue(
-      consent.isDisplayed(),
+    let consent = try await welcome.tapContinueExpectingConsent()
+    try #require(
+      await consent.isDisplayed(),
       "Loading consent screen should appear when nav data is out of date"
     )
-    XCTAssertTrue(
+    try #require(
       consent.deferButton.exists,
       "Deferral should be offered when existing data is merely out of date"
     )
 
-    let tabBar = consent.deferUntilLater()
-    let takeoff = tabBar.goToTakeoff()
-    XCTAssertTrue(
-      takeoff.payloadField.wait(timeout: 5),
+    let tabBar = try await consent.deferUntilLater()
+    let takeoff = await tabBar.goToTakeoff()
+    try #require(
+      await takeoff.payloadField.wait(timeout: 5),
       "Deferring the update should proceed into the app"
     )
   }

@@ -1,4 +1,6 @@
-import XCTest
+import Foundation
+import Testing
+import XCUIAutomation
 import XCUITestKit
 
 final class GoAroundProfilePage: ProfilePage {
@@ -7,10 +9,10 @@ final class GoAroundProfilePage: ProfilePage {
   ///
   /// Every field is drawn from the downloaded atmosphere, so with none to draw from the pill itself
   /// goes dead rather than opening onto options none of which can be picked.
-  func isWeatherPillEnabled(timeout: TimeInterval = 10) -> Bool {
+  func isWeatherPillEnabled(timeout: TimeInterval = 10) async -> Bool {
     let pill = app.descendants(matching: .any)["weatherLayerPicker"].firstMatch
-    guard pill.wait(timeout: timeout) else {
-      XCTFail("The weather pill was not found")
+    guard await pill.wait(timeout: timeout) else {
+      Issue.record("The weather pill was not found")
       return false
     }
     return pill.isEnabled

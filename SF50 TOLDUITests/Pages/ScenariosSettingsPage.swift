@@ -1,4 +1,6 @@
-import XCTest
+import Foundation
+import Testing
+import XCUIAutomation
 import XCUITestKit
 
 final class ScenariosSettingsPage: BasePage {
@@ -14,7 +16,7 @@ final class ScenariosSettingsPage: BasePage {
     "Flaps 50"
   ]
 
-  func addScenario() -> ScenarioDetailPage {
+  func addScenario() async throws -> ScenarioDetailPage {
     var addButton = app.buttons["Add Scenario"].firstMatch
     var scrollAttempts = 0
     while !addButton.exists && scrollAttempts < 3 {
@@ -22,26 +24,23 @@ final class ScenariosSettingsPage: BasePage {
       scrollAttempts += 1
       addButton = app.buttons["Add Scenario"].firstMatch
     }
-    XCTAssertTrue(
-      addButton.wait(timeout: 2),
-      "Add Scenario button should exist"
-    )
-    tapAndEnsureNavigation(
+    try #require(await addButton.wait(timeout: 2), "Add Scenario button should exist")
+    await tapAndEnsureNavigation(
       element: addButton,
       expectedElement: app.textFields["scenarioNameField"]
     )
     return ScenarioDetailPage(app: app)
   }
 
-  func scenarioExists(_ name: String) -> Bool {
+  func scenarioExists(_ name: String) async -> Bool {
     let text = app.staticTexts[name]
 
     // Wait briefly for data to render after restore
-    if text.wait(timeout: 3) { return true }
+    if await text.wait(timeout: 3) { return true }
 
     // Scroll to top before searching downward
     app.scrollToTop()
-    if text.wait(timeout: 1) { return true }
+    if await text.wait(timeout: 1) { return true }
 
     var findAttempts = 0
     while !text.exists && findAttempts < 10 {
@@ -55,9 +54,8 @@ final class ScenariosSettingsPage: BasePage {
   ///
   /// For a row that was on screen, as one just deleted is: a row that stays keeps its place in the
   /// hierarchy, so there is no list to search.
-  func scenarioIsGone(_ name: String) -> Bool {
-    let text = app.staticTexts[name]
-    return !text.exists || text.waitForNonExistence(timeout: 3)
+  func scenarioIsGone(_ name: String) async -> Bool {
+    await app.staticTexts[name].waitUntilGone(timeout: 3)
   }
 
   func deleteScenario(_ name: String) async {
@@ -65,33 +63,33 @@ final class ScenariosSettingsPage: BasePage {
 
     for _ in 0..<5 {
       let text = app.staticTexts[name].firstMatch
-      guard scrollToElement(text) != nil else { return }
+      guard await scrollToElement(text) != nil else { return }
 
       // Swipe on the containing cell/button row rather than the text itself
       // to reliably trigger SwiftUI's .onDelete modifier
       let cell = app.cells.containing(.staticText, identifier: name).firstMatch
       let target = cell.exists ? cell : text
       target.swipeLeft(velocity: .fast)
-      if deleteButton.wait(timeout: 1) { break }
+      if await deleteButton.wait(timeout: 1) { break }
     }
 
-    if deleteButton.wait(timeout: 2) {
+    if await deleteButton.wait(timeout: 2) {
       // The Delete button (and any confirmation) disappears once the tap
       // registers; a single forceTap is intermittently dropped on iPad, so
       // retry until it's gone.
       await deleteButton.tap(until: {
-        !deleteButton.exists || deleteButton.waitForNonExistence(timeout: 2)
+        await deleteButton.waitUntilGone(timeout: 2)
       })
     }
   }
 
-  func openScenario(_ name: String) -> ScenarioDetailPage {
+  func openScenario(_ name: String) async throws -> ScenarioDetailPage {
     // Mirror the search strategy from `scenarioExists`: wait briefly for the
     // row to appear in case the SwiftData write + List refresh after goBack
     // is still settling, then scroll to find it if it landed below the fold.
-    XCTAssertTrue(scenarioExists(name), "Scenario \(name) should exist")
+    try #require(await scenarioExists(name), "Scenario \(name) should exist")
     let text = app.staticTexts[name]
-    tapAndEnsureNavigation(
+    await tapAndEnsureNavigation(
       element: text,
       expectedElement: app.textFields["scenarioNameField"]
     )
@@ -112,7 +110,7 @@ final class ScenariosSettingsPage: BasePage {
     }
   }
 
-  func tapRestoreDefaults() {
+  func tapRestoreDefaults() throws {
     var button = app.buttons["Restore Default Scenarios"].firstMatch
     var scrollAttempts = 0
     while !button.exists && scrollAttempts < 5 {
@@ -120,11 +118,11 @@ final class ScenariosSettingsPage: BasePage {
       scrollAttempts += 1
       button = app.buttons["Restore Default Scenarios"].firstMatch
     }
-    XCTAssertTrue(button.exists, "Restore Default Scenarios button should exist")
+    try #require(button.exists, "Restore Default Scenarios button should exist")
     forceTap(button)
   }
 
-  func goBack() {
-    tapBackButton()
+  func goBack() async {
+    await tapBackButton()
   }
 }

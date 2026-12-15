@@ -1,4 +1,6 @@
-import XCTest
+import Foundation
+import Testing
+import XCUIAutomation
 import XCUITestKit
 
 /// Steps that bring the app to the state the screenshots and the preview are captured in: a G2
@@ -22,75 +24,72 @@ extension XCUIApplication {
   ]
 
   /// Sets up a G2 on the welcome screen, if it shows, and downloads nav data when offered.
-  func completeWelcome() {
-    completeWelcome {}
+  func completeWelcome() async throws {
+    try await completeWelcome {}
   }
 
   /// Sets up a G2 on the welcome screen, if it shows, and downloads nav data when offered.
   ///
   /// - Parameter beforeContinuing: Runs once the aircraft is set up, before leaving the welcome
   ///   screen.
-  func completeWelcome(beforeContinuing: () throws -> Void) rethrows {
-    guard buttons["continueButton"].waitForExistence(timeout: 5) else { return }
+  func completeWelcome(beforeContinuing: () async throws -> Void) async throws {
+    guard await buttons["continueButton"].wait(timeout: 5) else { return }
 
     let modelPicker = segmentedControls["modelPicker"]
-    if modelPicker.waitForExistence(timeout: 2) {
+    if await modelPicker.wait(timeout: 2) {
       modelPicker.buttons["G2"].tap()
     }
 
     let emptyWeightField = textFields["emptyWeightField"]
-    XCTAssertTrue(
-      emptyWeightField.waitForExistence(timeout: 2),
-      "Empty weight field should be accessible"
-    )
-    emptyWeightField.enter("3606", app: self)
+    try #require(await emptyWeightField.wait(timeout: 2), "Empty weight field should be accessible")
+    await emptyWeightField.enter("3606", app: self)
 
     // Dismiss keyboard popover on iPad
     if otherElements["PopoverDismissRegion"].exists {
       otherElements["PopoverDismissRegion"].tap()
     }
 
-    try beforeContinuing()
+    try await beforeContinuing()
     buttons["continueButton"].tap()
 
-    if buttons["downloadDataButton"].waitForExistence(timeout: 5) {
+    if await buttons["downloadDataButton"].wait(timeout: 5) {
       buttons["downloadDataButton"].tap()
 
       // Wait for loader to complete and main view to appear (may take 30+ minutes)
-      XCTAssertTrue(
-        textFields["payloadField"].waitForExistence(timeout: 3600),
+      try #require(
+        await textFields["payloadField"].wait(timeout: 3600),
         "Payload field should appear after airport data download completes"
       )
     } else {
       // The loader may already be running without asking, in which case it can take as long as a
       // download the button starts.
-      XCTAssertTrue(
-        textFields["payloadField"].waitForExistence(timeout: 3600),
+      try #require(
+        await textFields["payloadField"].wait(timeout: 3600),
         "Payload field should appear"
       )
     }
   }
 
   /// Downloads North America's terrain from Settings, unless it's already downloaded.
-  func downloadNorthAmericaTerrain() {
+  func downloadNorthAmericaTerrain() async throws {
     tapTab("Settings")
 
-    let terrainLink = collectionViews.firstMatch.makeVisible(
-      element: buttons["terrainNavigationLink"]
+    let terrainLink = try #require(
+      await collectionViews.firstMatch.makeVisible(element: buttons["terrainNavigationLink"]),
+      "Terrain navigation link should be accessible"
     )
-    XCTAssertNotNil(terrainLink, "Terrain navigation link should be accessible")
-    terrainLink!.forceTap()
+    terrainLink.forceTap()
 
     let naDownloaded = images["terrainDownloaded-na"]
-    guard !naDownloaded.waitForExistence(timeout: 5) else { return }
+    guard await !naDownloaded.wait(timeout: 5) else { return }
 
     // Waits out a download an earlier run left going, as well as one started here.
     let naDownloadButton = buttons["terrainDownload-na"]
     if naDownloadButton.exists { naDownloadButton.tap() }
 
     // Can take 30+ minutes on erased simulators
-    XCTAssertTrue(
-      naDownloaded.waitForExistence(timeout: 3600),
+    try #require(
+      await naDownloaded.wait(timeout: 3600),
       "North America terrain should finish downloading"
     )
   }
@@ -100,26 +99,26 @@ extension XCUIApplication {
   /// - Parameters:
   ///   - payload: The payload to enter, in pounds.
   ///   - fuel: The fuel to enter, in gallons.
-  func enterLoad(payload: String, fuel: String) {
+  func enterLoad(payload: String, fuel: String) async throws {
     let payloadField = textFields["payloadField"].firstMatch
-    XCTAssertTrue(payloadField.waitForExistence(timeout: 5), "Payload field should be accessible")
-    payloadField.enter(payload, app: self)
+    try #require(await payloadField.wait(timeout: 5), "Payload field should be accessible")
+    await payloadField.enter(payload, app: self)
 
     let fuelField = textFields["fuelField"].firstMatch
-    XCTAssertTrue(fuelField.waitForExistence(timeout: 5), "Fuel field should be accessible")
-    fuelField.enter(fuel, app: self)
+    try #require(await fuelField.wait(timeout: 5), "Fuel field should be accessible")
+    await fuelField.enter(fuel, app: self)
   }
 
   /// Selects Aspen, from the Favorites tab, and one of its runways on the open performance tab.
   ///
   /// - Parameter runway: The runway to select, such as `"33"`.
-  func selectAspen(runway: String) {
-    let airportSelector = performanceInputs.makeVisible(
-      element: buttons["airportSelector"]
+  func selectAspen(runway: String) async throws {
+    let airportSelector = try #require(
+      await performanceInputs.makeVisible(element: buttons["airportSelector"]),
+      "Airport selector should be accessible"
     )
-    XCTAssertNotNil(airportSelector, "Airport selector should be accessible")
-    tapAndEnsureNavigation(
-      element: airportSelector!,
+    await tapAndEnsureNavigation(
+      element: airportSelector,
       expectedElement: segmentedControls["airportListPicker"]
     )
 
@@ -127,19 +126,19 @@ extension XCUIApplication {
     // keyboard that otherwise floats over the popped-to form and swallows the tap that opens the
     // runway picker.
     let airportRow = buttons["airportRow-ASE"].firstMatch
-    XCTAssertTrue(airportRow.waitForExistence(timeout: 10), "ASE favorite should appear")
+    try #require(await airportRow.wait(timeout: 10), "ASE favorite should appear")
     airportRow.tap()
 
-    let runwaySelector = performanceInputs.makeVisible(
-      element: buttons["runwaySelector"]
+    let runwaySelector = try #require(
+      await performanceInputs.makeVisible(element: buttons["runwaySelector"]),
+      "Runway selector should be accessible"
     )
-    XCTAssertNotNil(runwaySelector, "Runway selector should be accessible")
 
     // Opened with robust navigation, so the Liquid Glass bar can't swallow the tap that
     // presents it.
     let runwayRow = buttons["runwayRow-\(runway)"].firstMatch
-    tapAndEnsureNavigation(element: runwaySelector!, expectedElement: runwayRow)
-    XCTAssertTrue(runwayRow.waitForExistence(timeout: 2), "Runway \(runway) should appear")
+    await tapAndEnsureNavigation(element: runwaySelector, expectedElement: runwayRow)
+    try #require(await runwayRow.wait(timeout: 2), "Runway \(runway) should appear")
     runwayRow.tap()
   }
 
@@ -147,9 +146,9 @@ extension XCUIApplication {
   /// along-track wind barbs over it.
   ///
   /// Best-effort throughout — a capture of a bare chart beats a failed run.
-  func showWeatherLayers() {
-    selectFromPill("weatherLayerPicker", option: "Temperature")
-    selectFromPill("windBarbsPicker", option: "On")
+  func showWeatherLayers() async {
+    await selectFromPill("weatherLayerPicker", option: "Temperature")
+    await selectFromPill("windBarbsPicker", option: "On")
   }
 
   /// Switches the climb profile's departure to the published LINDZ procedure at KASE, so the
@@ -157,17 +156,18 @@ extension XCUIApplication {
   ///
   /// Best-effort: if LINDZ isn't published for the selected runway, the first plottable departure
   /// stays auto-selected.
-  func selectLINDZDeparture() {
+  func selectLINDZDeparture() async {
     let typePicker = descendants(matching: .any)["departureTypePicker"].firstMatch
-    guard typePicker.waitForExistence(timeout: 5) else { return }
+    guard await typePicker.wait(timeout: 5) else { return }
 
     let procedureOption = buttons["Procedure"]
-    guard typePicker.tap(untilExists: procedureOption, using: XCUIElement.TapStrategy.escalating)
+    guard
+      await typePicker.tap(untilExists: procedureOption, using: XCUIElement.TapStrategy.escalating)
     else { return }
     procedureOption.forceTap()
 
     let sidPicker = descendants(matching: .any)["departureProcedurePicker"].firstMatch
-    guard sidPicker.waitForExistence(timeout: 5) else { return }
+    guard await sidPicker.wait(timeout: 5) else { return }
 
     // The first plottable SID auto-selects, which at KASE is LINDZ. If it's already chosen, leave
     // the menu closed — re-picking it risks the menu lingering open in the capture.
@@ -186,7 +186,7 @@ extension XCUIApplication {
         )
       )
       .firstMatch
-    if sidPicker.tap(untilExists: lindz, using: XCUIElement.TapStrategy.escalating) {
+    if await sidPicker.tap(untilExists: lindz, using: XCUIElement.TapStrategy.escalating) {
       lindz.forceTap()
     }
   }
@@ -226,12 +226,13 @@ extension XCUIApplication {
   /// - Parameters:
   ///   - identifier: The pill's accessibility identifier.
   ///   - option: The menu item to choose.
-  private func selectFromPill(_ identifier: String, option: String) {
+  private func selectFromPill(_ identifier: String, option: String) async {
     let pill = descendants(matching: .any)[identifier].firstMatch
-    guard pill.waitForExistence(timeout: 10) else { return }
+    guard await pill.wait(timeout: 10) else { return }
 
     let menuItem = buttons[option].firstMatch
-    guard pill.tap(untilExists: menuItem, using: XCUIElement.TapStrategy.escalating) else { return }
+    guard await pill.tap(untilExists: menuItem, using: XCUIElement.TapStrategy.escalating)
+    else { return }
     menuItem.forceTap()
   }
 }

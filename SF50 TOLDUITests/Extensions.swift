@@ -1,4 +1,6 @@
-import XCTest
+import Foundation
+import Testing
+import XCUIAutomation
 import XCUITestKit
 
 extension XCUIElement {
@@ -8,8 +10,8 @@ extension XCUIElement {
 
   /// Replaces the field's value with `text` and leaves it through the Done button above the
   /// keyboard, the way a pilot puts away a number pad that has no Return key.
-  func enter(_ text: String, app: XCUIApplication) {
-    clearAndType(
+  func enter(_ text: String, app: XCUIApplication) async {
+    await clearAndType(
       text,
       app: app,
       replacingSelection: true,
@@ -40,11 +42,11 @@ extension XCUIElement {
 
   /// Waits for this element to become first responder, so that typing into it lands here rather
   /// than failing in a window with no keyboard focus.
-  func waitForKeyboardFocus(timeout: TimeInterval = 5) -> Bool {
-    let hasFocus = NSPredicate(format: "hasKeyboardFocus == true")
-    if hasFocus.evaluate(with: self) { return true }
-    let focused = XCTNSPredicateExpectation(predicate: hasFocus, object: self)
-    return XCTWaiter().wait(for: [focused], timeout: ScaledTimeouts.scaled(timeout)) == .completed
+  func waitForKeyboardFocus(timeout: TimeInterval = 5) async -> Bool {
+    await waitFor(
+      NSPredicate(format: "hasKeyboardFocus == true"),
+      timeout: ScaledTimeouts.scaled(timeout)
+    )
   }
 }
 
@@ -57,8 +59,8 @@ func tapAndEnsureNavigation(
   element: XCUIElement,
   expectedElement: XCUIElement,
   timeout: TimeInterval = 5
-) {
-  element.tap(
+) async {
+  await element.tap(
     untilExists: expectedElement,
     using: XCUIElement.TapStrategy.escalating,
     timeout: ScaledTimeouts.scaled(timeout)

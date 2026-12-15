@@ -1,4 +1,6 @@
-import XCTest
+import Foundation
+import Testing
+import XCUIAutomation
 import XCUITestKit
 
 final class NOTAMPage: BasePage {
@@ -16,43 +18,40 @@ final class NOTAMPage: BasePage {
 
   // MARK: - Runway Shortening
 
-  func setRunwayShortening(_ value: String) {
-    XCTAssertTrue(distanceField.wait(timeout: 2), "Distance field should exist")
-    distanceField.enter(value, app: app)
-    dismissKeyboard()
+  func setRunwayShortening(_ value: String) async throws {
+    try #require(await distanceField.wait(timeout: 2), "Distance field should exist")
+    await distanceField.enter(value, app: app)
+    await dismissKeyboard()
   }
 
   // MARK: - Obstacle (Takeoff)
 
-  func setObstacleHeight(_ value: String) {
-    XCTAssertTrue(
-      obstacleHeightField.wait(timeout: 2),
-      "Obstacle height field should exist"
-    )
-    obstacleHeightField.enter(value, app: app)
+  func setObstacleHeight(_ value: String) async throws {
+    try #require(await obstacleHeightField.wait(timeout: 2), "Obstacle height field should exist")
+    await obstacleHeightField.enter(value, app: app)
   }
 
-  func setObstacleDistance(_ value: String) {
-    XCTAssertTrue(
-      obstacleDistanceField.wait(timeout: 2),
+  func setObstacleDistance(_ value: String) async throws {
+    try #require(
+      await obstacleDistanceField.wait(timeout: 2),
       "Obstacle distance field should exist"
     )
-    obstacleDistanceField.enter(value, app: app)
+    await obstacleDistanceField.enter(value, app: app)
   }
 
   // MARK: - Contamination (Landing)
 
-  func selectContamination(_ type: String) {
-    if contaminationTypePicker.wait(timeout: 2) {
-      ensureHittable(contaminationTypePicker)
+  func selectContamination(_ type: String) async throws {
+    if await contaminationTypePicker.wait(timeout: 2) {
+      await ensureHittable(contaminationTypePicker)
       let option = app.buttons[type]
       // Opening the picker is a single tap that iPad/Liquid Glass can drop,
       // leaving the menu closed; escalate the tap until the option appears.
-      let opened = contaminationTypePicker.tap(
+      let opened = await contaminationTypePicker.tap(
         untilExists: option,
         using: XCUIElement.TapStrategy.escalating
       )
-      XCTAssertTrue(
+      try #require(
         opened,
         "Contamination option \"\(type)\" should appear after opening the picker"
       )
@@ -60,8 +59,8 @@ final class NOTAMPage: BasePage {
     }
   }
 
-  func adjustContaminationDepth(to normalizedPosition: CGFloat) {
-    if contaminationDepthSlider.wait(timeout: 2) {
+  func adjustContaminationDepth(to normalizedPosition: CGFloat) async {
+    if await contaminationDepthSlider.wait(timeout: 2) {
       contaminationDepthSlider.adjust(toNormalizedSliderPosition: normalizedPosition)
     }
   }
@@ -69,25 +68,25 @@ final class NOTAMPage: BasePage {
   // MARK: - Filling In
 
   /// Fills the editor in from the first downloaded NOTAM that can fill it.
-  func fillFromFirstProposal() {
-    XCTAssertTrue(
-      fillFromNOTAMButton.wait(timeout: 5),
+  func fillFromFirstProposal() async throws {
+    try #require(
+      await fillFromNOTAMButton.wait(timeout: 5),
       "A downloaded NOTAM should offer to fill the editor in"
     )
-    ensureHittable(fillFromNOTAMButton)
+    await ensureHittable(fillFromNOTAMButton)
     forceTap(fillFromNOTAMButton)
   }
 
   // MARK: - Actions
 
-  func clearAllNOTAMs() {
+  func clearAllNOTAMs() async throws {
     let clearButton = app.buttons["clearNOTAMsButton"]
-    XCTAssertTrue(clearButton.wait(timeout: 2), "Clear NOTAMs button should exist")
-    ensureHittable(clearButton)
+    try #require(await clearButton.wait(timeout: 2), "Clear NOTAMs button should exist")
+    await ensureHittable(clearButton)
     forceTap(clearButton)
   }
 
-  func goBack() {
-    tapBackButton()
+  func goBack() async {
+    await tapBackButton()
   }
 }

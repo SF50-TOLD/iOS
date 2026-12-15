@@ -1,9 +1,11 @@
-import XCTest
+import Foundation
+import Testing
+import XCUIAutomation
 import XCUITestKit
 
 final class TerrainSettingsPage: BasePage {
 
-  func isTotalDownloadedVisible() -> Bool {
+  func isTotalDownloadedVisible() async -> Bool {
     let totalDownloaded = app.descendants(matching: .any).matching(
       NSPredicate(format: "label CONTAINS 'Total Downloaded'")
     ).firstMatch
@@ -14,10 +16,10 @@ final class TerrainSettingsPage: BasePage {
         scrollAttempts += 1
       }
     }
-    return totalDownloaded.wait(timeout: 2)
+    return await totalDownloaded.wait(timeout: 2)
   }
 
-  func goBack() {
-    tapBackButton()
+  func goBack() async {
+    await tapBackButton()
   }
 }

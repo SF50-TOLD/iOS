@@ -1,4 +1,6 @@
-import XCTest
+import Foundation
+import Testing
+import XCUIAutomation
 import XCUITestKit
 
 final class WelcomePage: BasePage {
@@ -10,61 +12,46 @@ final class WelcomePage: BasePage {
 
   /// Defers the nav-data loader if it is up. The loader and the welcome screen take each other's
   /// place, so a welcome screen already showing means there is no loader to wait for.
-  func handleDatabaseLoaderIfNeeded() {
+  func handleDatabaseLoaderIfNeeded() async {
     let deferButton = app.buttons["deferDataButton"]
-    if !continueButton.exists, deferButton.wait(timeout: 2) {
+    if !continueButton.exists, await deferButton.wait(timeout: 2) {
       forceTap(deferButton)
     }
   }
 
   /// Waits for the welcome screen to be fully loaded before interacting.
 
-  func waitForReady() {
-    XCTAssertTrue(
-      continueButton.wait(timeout: 5),
-      "Welcome screen should be fully loaded"
-    )
+  func waitForReady() async throws {
+    try #require(await continueButton.wait(timeout: 5), "Welcome screen should be fully loaded")
   }
 
-  func selectModel(_ model: String) {
-    XCTAssertTrue(
-      modelPicker.wait(timeout: 5),
-      "Model picker should be accessible"
-    )
+  func selectModel(_ model: String) async throws {
+    try #require(await modelPicker.wait(timeout: 5), "Model picker should be accessible")
     let button = modelPicker.buttons[model]
-    XCTAssertTrue(button.wait(timeout: 2), "\(model) button should exist in picker")
-    ensureHittable(button)
-    tapUntilSelected(button)
+    try #require(await button.wait(timeout: 2), "\(model) button should exist in picker")
+    await ensureHittable(button)
+    await tapUntilSelected(button)
   }
 
-  func setEmptyWeight(_ weight: String) {
-    XCTAssertTrue(
-      emptyWeightField.wait(timeout: 2),
-      "Empty weight field should be accessible"
-    )
-    emptyWeightField.enter(weight, app: app)
+  func setEmptyWeight(_ weight: String) async throws {
+    try #require(await emptyWeightField.wait(timeout: 2), "Empty weight field should be accessible")
+    await emptyWeightField.enter(weight, app: app)
   }
 
-  func toggleThrustSchedule() {
-    XCTAssertTrue(
-      thrustScheduleToggle.wait(timeout: 2),
-      "Thrust schedule toggle should exist"
-    )
-    ensureHittable(thrustScheduleToggle)
+  func toggleThrustSchedule() async throws {
+    try #require(await thrustScheduleToggle.wait(timeout: 2), "Thrust schedule toggle should exist")
+    await ensureHittable(thrustScheduleToggle)
     forceTap(thrustScheduleToggle)
   }
 
-  func tapContinue() -> TabBarPage {
+  func tapContinue() async throws -> TabBarPage {
     // Dismiss keyboard if visible so continue button is tappable
     if app.keyboards.count > 0 {  // swiftlint:disable:this empty_count
       app.swipeDown()
     }
-    XCTAssertTrue(
-      continueButton.wait(timeout: 5),
-      "Continue button should be tappable"
-    )
-    ensureHittable(continueButton)
-    tapAndEnsureNavigation(
+    try #require(await continueButton.wait(timeout: 5), "Continue button should be tappable")
+    await ensureHittable(continueButton)
+    await tapAndEnsureNavigation(
       element: continueButton,
       expectedElement: app.textFields["payloadField"].firstMatch
     )
@@ -73,29 +60,23 @@ final class WelcomePage: BasePage {
     // cannot be up while the payload field is.
     let payloadField = app.textFields["payloadField"].firstMatch
     let deferButton = app.buttons["deferDataButton"]
-    if !payloadField.exists, deferButton.wait(timeout: 3) {
+    if !payloadField.exists, await deferButton.wait(timeout: 3) {
       forceTap(deferButton)
     }
 
-    XCTAssertTrue(
-      payloadField.wait(timeout: 10),
-      "Payload field should appear after setup"
-    )
+    try #require(await payloadField.wait(timeout: 10), "Payload field should appear after setup")
     return TabBarPage(app: app)
   }
 
   /// Taps Continue when the nav-data loader is expected to gate entry, landing
   /// on the consent screen rather than the main tab view.
-  func tapContinueExpectingConsent() -> LoadingConsentPage {
+  func tapContinueExpectingConsent() async throws -> LoadingConsentPage {
     if app.keyboards.count > 0 {  // swiftlint:disable:this empty_count
       app.swipeDown()
     }
-    XCTAssertTrue(
-      continueButton.wait(timeout: 5),
-      "Continue button should be tappable"
-    )
-    ensureHittable(continueButton)
-    tapAndEnsureNavigation(
+    try #require(await continueButton.wait(timeout: 5), "Continue button should be tappable")
+    await ensureHittable(continueButton)
+    await tapAndEnsureNavigation(
       element: continueButton,
       expectedElement: app.buttons["downloadDataButton"]
     )
