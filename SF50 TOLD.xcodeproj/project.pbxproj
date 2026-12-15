@@ -3,7 +3,7 @@
 	archiveVersion = 1;
 	classes = {
 	};
-	objectVersion = 100;
+	objectVersion = 110;
 	objects = {
 
 /* Begin PBXBuildFile section */
@@ -55,12 +55,12 @@
 		01D0DEBE2F27504500856DB4 /* SF50_Shared.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 012B1E3B2DE2F272000D9ADC /* SF50_Shared.framework */; };
 		01D0DEBF2F27504600856DB4 /* SF50_Shared.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 012B1E3B2DE2F272000D9ADC /* SF50_Shared.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		01EA44392EB327D7008FEB64 /* Security.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 01EA44382EB327D7008FEB64 /* Security.framework */; };
-		5F0A0E1000000000000000A3 /* XCUIPromoKit in Frameworks */ = {isa = PBXBuildFile; productRef = 5F0A0E1000000000000000A2 /* XCUIPromoKit */; };
 		01EB070B2FCA2D22007C3D1E /* XCUITestKit in Frameworks */ = {isa = PBXBuildFile; productRef = 01EB070A2FCA2D22007C3D1E /* XCUITestKit */; };
 		0DFF3139357E79F8F862DECF /* NavDataGeneration in Frameworks */ = {isa = PBXBuildFile; productRef = 0968DA50D02C96F6AF47A0CC /* NavDataGeneration */; };
-		5F50A0000000000000000003 /* AircraftPerformance in Frameworks */ = {isa = PBXBuildFile; productRef = 5F50A0000000000000000002 /* AircraftPerformance */; };
 		4E07A3D10000000000000003 /* NOTAMParsing in Frameworks */ = {isa = PBXBuildFile; productRef = 4E07A3D10000000000000002 /* NOTAMParsing */; };
 		4E07A3D1000000000000000D /* NOTAMParsing in Frameworks */ = {isa = PBXBuildFile; productRef = 4E07A3D1000000000000000C /* NOTAMParsing */; };
+		5F0A0E1000000000000000A3 /* XCUIPromoKit in Frameworks */ = {isa = PBXBuildFile; productRef = 5F0A0E1000000000000000A2 /* XCUIPromoKit */; };
+		5F50A0000000000000000003 /* AircraftPerformance in Frameworks */ = {isa = PBXBuildFile; productRef = 5F50A0000000000000000002 /* AircraftPerformance */; };
 		94CC1E014886B23174174CD9 /* Algorithms in Frameworks */ = {isa = PBXBuildFile; productRef = 02BD3D6AFE77DA2CAC646D3B /* Algorithms */; };
 		AB352BDD14B44A2CA78F9D44 /* Sentry in Frameworks */ = {isa = PBXBuildFile; productRef = 602F51ECCC3348DE83D26B3E /* Sentry */; };
 		C56FF4A70BD4DDF42C6DCBAA /* NavData in Frameworks */ = {isa = PBXBuildFile; productRef = EEB6B6DD4229EEB6363A2AA1 /* NavData */; };
@@ -794,7 +794,7 @@
 				5F50A0000000000000000001 /* XCRemoteSwiftPackageReference "SF50-Performance" */,
 				4E07A3D10000000000000001 /* XCLocalSwiftPackageReference "NOTAMParsing" */,
 			);
-			preferredProjectObjectVersion = 100;
+			preferredProjectObjectVersion = 110;
 			productRefGroup = 0163BC6B2DDEE9D3008FEE8F /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
@@ -1959,11 +1959,6 @@
 			package = 0116B3A72E331916001FC453 /* XCRemoteSwiftPackageReference "swift-numerics" */;
 			productName = RealModule;
 		};
-		5F0A0E1000000000000000A2 /* XCUIPromoKit */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 5F0A0E1000000000000000A1 /* XCRemoteSwiftPackageReference "XCUIPromoKit" */;
-			productName = XCUIPromoKit;
-		};
 		01591FEF2FCA2ACC007FB6BB /* XCUITestKit */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 01591FEE2FCA2ACB007FB6BB /* XCRemoteSwiftPackageReference "XCUITestKit" */;
@@ -2106,6 +2101,11 @@
 		4E07A3D1000000000000000C /* NOTAMParsing */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = NOTAMParsing;
+		};
+		5F0A0E1000000000000000A2 /* XCUIPromoKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 5F0A0E1000000000000000A1 /* XCRemoteSwiftPackageReference "XCUIPromoKit" */;
+			productName = XCUIPromoKit;
 		};
 		5F50A0000000000000000002 /* AircraftPerformance */ = {
 			isa = XCSwiftPackageProductDependency;
