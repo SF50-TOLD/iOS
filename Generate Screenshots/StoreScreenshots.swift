@@ -11,6 +11,7 @@ import XCUITestKit
 /// weather, results and report, the climb along LINDZ1 over the terrain, then the landing's results
 /// and its ground run on the map, and the enroute climb.
 @MainActor
+@Suite(.terminatesApp)
 struct `Store screenshots` {
   private static let bannerDismissal: Duration = .seconds(30),
     chartSettle: Duration = .seconds(2),

@@ -4,7 +4,7 @@ import XCUIAutomation
 import XCUITestKit
 
 @MainActor
-@Suite(.terminatingApp)
+@Suite(.terminatesApp)
 struct `SF50 TOLD flows` {
 
   // MARK: - Additional Conditions Tests

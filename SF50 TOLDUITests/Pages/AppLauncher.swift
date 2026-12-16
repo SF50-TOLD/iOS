@@ -10,9 +10,6 @@ enum WeatherMode: String {
 }
 
 struct AppLauncher {
-  /// The one proxy every test launches through, so the trait that ends a test can quit the app.
-  static let app = XCUIApplication()
-
   var weatherMode: WeatherMode = .ISA
   var useRegressionModel: Bool = false
   var skipScenarioSeeding: Bool = false
@@ -22,7 +19,7 @@ struct AppLauncher {
   var readableNOTAMs: Bool = false
 
   func launch() async -> WelcomePage {
-    let app = Self.app
+    let app = XCUIApplication()
     var args = [
       "UI-TESTING",
       weatherMode.rawValue,

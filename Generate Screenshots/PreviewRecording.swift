@@ -11,6 +11,7 @@ import XCUITestKit
 /// map. The take keeps each stretch worth showing and files it under the scene
 /// `promo/storyboard.json` frames. Outside `promokit record`, the test is cancelled.
 @MainActor
+@Suite(.terminatesApp)
 struct `Preview recording` {
   private static let tapLanding: TimeInterval = 0.3,
     tapSettle: TimeInterval = 0.8,
