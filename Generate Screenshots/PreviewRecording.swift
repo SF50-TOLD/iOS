@@ -42,7 +42,7 @@ struct `Preview recording` {
     take = try PromoTake(app: app, tapLanding: Self.tapLanding)
   }
 
-  @Test
+  @Test(.tags(.promo))
   func `records the preview`() async throws {
     app.launchArguments = PromoLaunch(flags: XCUIApplication.captureLaunchArguments).arguments
     app.launch()

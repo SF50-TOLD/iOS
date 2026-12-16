@@ -23,7 +23,7 @@ struct `Store screenshots` {
     }
   }
 
-  @Test
+  @Test(.tags(.promo))
   func `captures the stills`() async throws {
     let app = XCUIApplication()
     app.launchArguments = PromoLaunch(flags: XCUIApplication.captureLaunchArguments).arguments
