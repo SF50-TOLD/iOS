@@ -44,6 +44,12 @@ private class WidgetReloadObserver: ObservableObject {
 
 @main
 struct SF50_TOLDApp: App {
+  private static var requestsAgeRange: Bool {
+    !UITestingHelper.isUITesting
+      && !UITestingHelper.isGeneratingScreenshots
+      && ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil
+  }
+
   @State private var sharedModelContainer = Self.makeContainer()
   @State private var navDataGeneration = Defaults[.activeNavDataGeneration]
 
@@ -64,6 +70,7 @@ struct SF50_TOLDApp: App {
           _ = TerrainDataLoader.shared
         }
         .task { await adoptNewNavDataGenerations() }
+        .requestsAgeRangeOnce(isEnabled: Self.requestsAgeRange)
     }
     .backgroundTask(.appRefresh(BackgroundRefreshScheduler.appRefreshIdentifier)) {
       await BackgroundRefreshScheduler.shared.handleAppRefresh()

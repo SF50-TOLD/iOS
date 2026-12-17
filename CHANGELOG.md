@@ -13,6 +13,11 @@ one of the two places.
 These notes are read by pilots deciding whether to update, so they describe what
 changed in the cockpit rather than what changed in the code.
 
+## 4.0.3
+
+- SF50 TOLD asks once for your age range, as California law requires. It
+  doesn’t use or keep your answer.
+
 ## 4.0.2
 
 - Takeoff and Landing show inputs and results side by side only
