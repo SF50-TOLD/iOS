@@ -17,6 +17,9 @@ changed in the cockpit rather than what changed in the code.
 
 - SF50 TOLD asks once for your age range, as California law requires. It
   doesn’t use or keep your answer.
+- Climb and go-around profiles are plotted when the airplane weighs less than
+  4,500 lb, the lightest weight in the AFM’s climb charts. Regression estimates
+  the climb at your weight. Tabular uses the 4,500 lb figures and says so.
 
 ## 4.0.2
 

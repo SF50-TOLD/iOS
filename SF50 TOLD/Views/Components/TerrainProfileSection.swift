@@ -105,7 +105,8 @@ struct TerrainProfileSection: View {
         weatherLayer: weatherLayer,
         temperatureRange: temperatureRange,
         showsFreezingLevel: showsFreezingLevel,
-        showsOutsideCharts: showsOutsideCharts
+        showsOutsideCharts: showsOutsideCharts,
+        substitutedWeight: substitutedWeight
       )
     }
     .task(id: weatherRequest) { await loadAtmosphere() }
@@ -130,6 +131,12 @@ struct TerrainProfileSection: View {
       climbProfile: climbProfile,
       finalSegmentProfile: finalSegmentProfile
     ).isEmpty
+  }
+
+  /// The charted weight whose climb figures the path was flown on in place of a lighter aircraft's.
+  private var substitutedWeight: Measurement<UnitMass>? {
+    guard let climbProfile, let finalSegmentProfile else { return nil }
+    return climbProfile.substitutedWeight(for: finalSegmentProfile)
   }
 
   private var temperatureRange: ClosedRange<Measurement<UnitTemperature>>? {
@@ -350,6 +357,7 @@ private struct ProfileFooter: View {
   let temperatureRange: ClosedRange<Measurement<UnitTemperature>>?
   let showsFreezingLevel: Bool
   let showsOutsideCharts: Bool
+  let substitutedWeight: Measurement<UnitMass>?
 
   private var atmosphere: PathAtmosphere? { atmosphereState.atmosphere }
 
@@ -363,6 +371,12 @@ private struct ProfileFooter: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 6) {
+      if hasPath, let substitutedWeight {
+        Text(
+          "Plotted with climb figures for \(substitutedWeight.asWeight, format: .weight), the lightest weight in the AFM’s climb charts.",
+          comment: "The weight is the lightest the climb charts cover, e.g. “4,500 lb”."
+        )
+      }
       if hasPath && !hasWindsAloft {
         Text("No winds aloft forecast covers this time, so there are no wind barbs to draw.")
       }
@@ -459,6 +473,12 @@ private struct SectionPreview: View {
   ]
 ) { variant in
   SectionPreview(pathFailure: variant.value)
+}
+
+/// The aircraft is lighter than the charts cover, so the tabular model's path is flown on the
+/// lightest charted weight's figures, and the footer says so.
+#Preview("Lighter than the charts") {
+  SectionPreview(climbProfile: .previewLighterThanCharts)
 }
 
 /// The climb ran off the charts partway along the procedure, so the path is drawn as far as they go

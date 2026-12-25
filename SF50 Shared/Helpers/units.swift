@@ -18,6 +18,11 @@ extension Measurement where UnitType == UnitLength {
   public var asHeight: Self { converted(to: Defaults[.heightUnit]) }
 }
 
+extension Measurement where UnitType == UnitMass {
+  /// Converts to the user's preferred weight unit.
+  public var asWeight: Self { converted(to: Defaults[.weightUnit]) }
+}
+
 extension Measurement where UnitType == UnitSpeed {
   public var asSpeed: Self { converted(to: Defaults[.speedUnit]) }
 }
