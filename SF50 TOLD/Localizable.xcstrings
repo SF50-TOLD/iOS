@@ -1742,6 +1742,9 @@
     "The climb charts do not cover these conditions at %@. Nothing is plotted above that." : {
       "comment" : "The altitude is where the climb ran off the charts, e.g. “24,000 ft”."
     },
+    "The climb charts stop at %@, and this aircraft is heavier." : {
+      "comment" : "The weight is the heaviest the climb charts cover, e.g. “6,000 lb”."
+    },
     "The current navigation data isn’t available to download right now." : {
 
     },
