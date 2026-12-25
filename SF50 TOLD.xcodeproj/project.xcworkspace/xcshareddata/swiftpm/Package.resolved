@@ -69,8 +69,7 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/SF50-TOLD/SF50-Performance.git",
       "state" : {
-        "revision" : "7746d9d3a537033476fb3954dcbbda44ad85a290",
-        "version" : "2.0.1"
+        "revision" : "6f2ef5a8fc2c4439b9b59454aec3cafc84fcee9a"
       }
     },
     {

@@ -127,19 +127,11 @@ extension ClimbProfile {
   ///
   /// Its lowest reported level stands at 3,000 ft, so a preview shows the wind being carried down to
   /// the ground below it.
-  public static var preview: Self {
-    // swiftlint:disable:next force_try
-    try! ClimbProfileGenerator.generate(
-      windsAloft: ClimbProfileGenerator.windsAloftObservations(
-        for: .preview,
-        conditions: .init(temperature: .init(value: 6, unit: .celsius)),
-        fieldElevation: .init(value: 0, unit: .feet)
-      ),
-      weightLb: 5500,
-      aircraft: .sf50(.g2(updatedThrustSchedule: true)),
-      seaLevelPressureInHg: 29.92,
-      useRegressionModel: true
-    )
+  public static var preview: Self { preview(weightLb: 5500, useRegressionModel: true) }
+
+  /// ``preview`` for an aircraft lighter than the climb charts cover, on the tabular model.
+  public static var previewLighterThanCharts: Self {
+    preview(weightLb: 4200, useRegressionModel: false)
   }
 
   /// ``preview`` as though the climb charts stopped at 4,000 ft, with no figure for any climb above
@@ -167,5 +159,20 @@ extension ClimbProfile {
       )
     }
     return .init(dataPoints: dataPoints, seaLevelPressureInHg: preview.seaLevelPressureInHg)
+  }
+
+  private static func preview(weightLb: Double, useRegressionModel: Bool) -> Self {
+    // swiftlint:disable:next force_try
+    try! ClimbProfileGenerator.generate(
+      windsAloft: ClimbProfileGenerator.windsAloftObservations(
+        for: .preview,
+        conditions: .init(temperature: .init(value: 6, unit: .celsius)),
+        fieldElevation: .init(value: 0, unit: .feet)
+      ),
+      weightLb: weightLb,
+      aircraft: .sf50(.g2(updatedThrustSchedule: true)),
+      seaLevelPressureInHg: 29.92,
+      useRegressionModel: useRegressionModel
+    )
   }
 }

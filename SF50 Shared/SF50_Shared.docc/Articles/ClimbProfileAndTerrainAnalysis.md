@@ -14,6 +14,8 @@ SF50 TOLD analyzes obstacle clearance along departure and missed-approach paths 
 
 Each `ClimbProfileGenerator/WindsAloftObservation` supplies temperature, wind direction, and wind speed at a given altitude. The generator evaluates climb performance equations at every observed altitude using either regression curves or tabular AFM data (selected by the `useRegressionModel` flag).
 
+The charts start at 4,500 lb. For a lighter aircraft the regression model extrapolates to its weight, and the tabular model gives the 4,500 lb figures, marked as offscale; `ClimbProfile/uncoveredWeight(for:)` reports either. Neither model gives figures for an aircraft heavier than the charts cover, or for altitudes and temperatures outside them.
+
 ### Climb Schedules
 
 At each altitude the generator computes five independent climb schedules. All five are included in every `ClimbProfile`, and consumers select which schedule to use for each segment of the climb via `ClimbProfile/ProfileType`:

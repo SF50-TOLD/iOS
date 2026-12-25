@@ -1904,8 +1904,8 @@
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/SF50-TOLD/SF50-Performance.git";
 			requirement = {
-				kind = exactVersion;
-				version = 2.0.1;
+				kind = revision;
+				revision = 6f2ef5a8fc2c4439b9b59454aec3cafc84fcee9a;
 			};
 		};
 		A0265BD12B874F4A917707F3 /* XCRemoteSwiftPackageReference "sentry-cocoa" */ = {
