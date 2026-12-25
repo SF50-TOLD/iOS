@@ -468,6 +468,7 @@ private struct SectionPreview: View {
       "Ran off the charts",
       .outsideCharts(altitude: .init(value: 24000, unit: .feet))
     ),
+    PreviewVariant("Too heavy", .tooHeavy(heaviestCharted: .init(value: 6000, unit: .pounds))),
     PreviewVariant("Gap in the charts", .chartGap(altitude: .init(value: 12500, unit: .feet))),
     PreviewVariant("Procedure could not be plotted", .procedure)
   ]

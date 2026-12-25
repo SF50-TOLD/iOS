@@ -7,7 +7,7 @@ import SwiftUI
 /// same: "the path could not be computed". Conditions the charts never covered and a hole in the
 /// charts are different problems — the first is answered by flying the procedure at a weight or
 /// temperature the book covers, the second cannot be answered at all — so they are told apart.
-enum PathFailure {
+enum PathFailure: Equatable {
 
   /// The climb model answered for every altitude, so whatever stopped the path was the
   /// procedure's own geometry rather than the performance data.
@@ -16,6 +16,9 @@ enum PathFailure {
   /// The conditions at `altitude` sit off the end of the climb charts.
   case outsideCharts(altitude: Measurement<UnitLength>)
 
+  /// The aircraft is heavier than the heaviest weight in the climb charts.
+  case tooHeavy(heaviestCharted: Measurement<UnitMass>)
+
   /// The charts cover the conditions at `altitude` but carry no figure there.
   case chartGap(altitude: Measurement<UnitLength>)
 
@@ -23,7 +26,7 @@ enum PathFailure {
   var title: LocalizedStringKey {
     switch self {
       case .procedure: "Unable to Plot"
-      case .outsideCharts: "Outside the Charts"
+      case .outsideCharts, .tooHeavy: "Outside the Charts"
       case .chartGap: "No Climb Data"
     }
   }
@@ -37,6 +40,11 @@ enum PathFailure {
         Text(
           "The climb charts do not cover these conditions at \(altitude.asHeight, format: .height). Nothing is plotted above that.",
           comment: "The altitude is where the climb ran off the charts, e.g. “24,000 ft”."
+        )
+      case .tooHeavy(let heaviestCharted):
+        Text(
+          "The climb charts stop at \(heaviestCharted.asWeight, format: .weight), and this aircraft is heavier.",
+          comment: "The weight is the heaviest the climb charts cover, e.g. “6,000 lb”."
         )
       case .chartGap(let altitude):
         Text(
@@ -68,6 +76,12 @@ enum PathFailure {
       )
     else {
       self = .procedure
+      return
+    }
+
+    if case .aboveHeaviest(let chartedLb) = climbProfile.uncoveredWeight(for: finalSegment.profile)
+    {
+      self = .tooHeavy(heaviestCharted: .init(value: chartedLb, unit: .pounds))
       return
     }
 

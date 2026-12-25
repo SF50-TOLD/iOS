@@ -17,16 +17,26 @@ struct `Climb chart coverage` {
 
   private func climbProfile(
     weightLb: Double,
+    temperatureC: Double = 15,
     useRegressionModel: Bool
   ) throws -> ClimbProfile {
     try ClimbProfileGenerator.generate(
       windsAloft: [0, 3000].map {
-        .init(altitudeFt: $0, temperatureC: 15, windDirectionDeg: 0, windSpeedKts: 0)
+        .init(altitudeFt: $0, temperatureC: temperatureC, windDirectionDeg: 0, windSpeedKts: 0)
       },
       weightLb: weightLb,
       aircraft: .sf50(.g2Plus),
       seaLevelPressureInHg: 29.92,
       useRegressionModel: useRegressionModel
+    )
+  }
+
+  private func failure(of climbProfile: ClimbProfile) -> PathFailure {
+    .init(
+      climbProfile: climbProfile,
+      schedule: Self.schedule,
+      fromAltitudeFt: 9,
+      toAltitudeFt: 2009
     )
   }
 
@@ -49,6 +59,26 @@ struct `Climb chart coverage` {
       )
     )
     #expect(path.points.last?.altitudeFt == 2009)
+  }
+
+  @Test(arguments: [true, false])
+  func `names the heaviest charted weight to a heavier aircraft`(useRegressionModel: Bool) throws {
+    let profile = try climbProfile(weightLb: 6100, useRegressionModel: useRegressionModel)
+    #expect(
+      failure(of: profile) == .tooHeavy(heaviestCharted: .init(value: 6000, unit: .pounds))
+    )
+  }
+
+  @Test(arguments: [true, false])
+  func `reports a temperature off the charts as outside them, not as a gap in them`(
+    useRegressionModel: Bool
+  ) throws {
+    let profile = try climbProfile(
+      weightLb: 4200,
+      temperatureC: 55,
+      useRegressionModel: useRegressionModel
+    )
+    #expect(failure(of: profile) == .outsideCharts(altitude: .init(value: 9, unit: .feet)))
   }
 
   @Test
