@@ -761,6 +761,9 @@
     "Few" : {
 
     },
+    "Figures are for %@, the lightest weight in the AFM’s climb charts." : {
+      "comment" : "The weight is the lightest the climb charts cover, e.g. “4,500 lb”."
+    },
     "Filled in from NOTAM %@. Check each value against the NOTAM’s text." : {
 
     },

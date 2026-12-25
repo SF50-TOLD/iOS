@@ -17,6 +17,16 @@ struct ClimbResultsView: View {
     performance.altitude.converted(to: .feet).value >= 18400
   }
 
+  /// The climb speed where it is read from the AFM tables, at the airplane's weight or the lightest
+  /// they cover.
+  private var exactOrSubstitutedSpeed: Measurement<UnitSpeed>? {
+    switch performance.climbSpeed {
+      case .value(let speed): speed
+      case .offscaleLow(let speed): speed
+      default: nil
+    }
+  }
+
   var body: some View {
     Section {
       // Prominent climb speed display
@@ -38,7 +48,7 @@ struct ClimbResultsView: View {
                   .padding(.trailing, 4)
 
                 // Secondary IAS display
-                if case .value(let speed) = performance.climbSpeed {
+                if let speed = exactOrSubstitutedSpeed {
                   Text(speed.converted(to: speedUnit), format: .speed)
                     .font(.title3)
                     .foregroundStyle(.secondary)
@@ -105,6 +115,13 @@ struct ClimbResultsView: View {
         }
       }
       .frame(maxWidth: .infinity)
+    } footer: {
+      if let weight = performance.substitutedWeight {
+        Text(
+          "Figures are for \(weight.asWeight, format: .weight), the lightest weight in the AFM’s climb charts.",
+          comment: "The weight is the lightest the climb charts cover, e.g. “4,500 lb”."
+        )
+      }
     }
   }
 }

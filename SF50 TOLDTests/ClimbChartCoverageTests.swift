@@ -1,4 +1,5 @@
 import CoreLocation
+import Defaults
 import Foundation
 import SF50_Shared
 import Testing
@@ -29,6 +30,31 @@ struct `Climb chart coverage` {
       seaLevelPressureInHg: 29.92,
       useRegressionModel: useRegressionModel
     )
+  }
+
+  /// The Climb tab's figures at sea level for an airplane of a given weight.
+  ///
+  /// Stays synchronous on the main actor, so that nothing in the app hosting these tests sees the
+  /// settings while they are changed.
+  @MainActor
+  private func climbTab(
+    weightLb: Double,
+    useRegressionModel: Bool
+  ) throws -> ClimbPerformanceViewModel {
+    let emptyWeight = Defaults[.emptyWeight], payload = Defaults[.payload],
+      fuel = Defaults[.takeoffFuel], modelSetting = Defaults[.useRegressionModel]
+    defer {
+      Defaults[.emptyWeight] = emptyWeight
+      Defaults[.payload] = payload
+      Defaults[.takeoffFuel] = fuel
+      Defaults[.useRegressionModel] = modelSetting
+    }
+
+    Defaults[.emptyWeight] = .init(value: weightLb, unit: .pounds)
+    Defaults[.payload] = .init(value: 0, unit: .pounds)
+    Defaults[.takeoffFuel] = .init(value: 0, unit: .gallons)
+    Defaults[.useRegressionModel] = useRegressionModel
+    return .init(container: try AppStore.makeInMemoryContainer())
   }
 
   private func failure(of climbProfile: ClimbProfile) -> PathFailure {
@@ -93,5 +119,22 @@ struct `Climb chart coverage` {
 
     let charted = try climbProfile(weightLb: 5000, useRegressionModel: false)
     #expect(charted.substitutedWeight(for: profileType) == nil)
+  }
+
+  @MainActor
+  @Test
+  func `notes the charted weight on the Climb tab only where its figures stand in`() throws {
+    let tabular = try climbTab(weightLb: 4200, useRegressionModel: false),
+      charted = try climbTab(weightLb: 4500, useRegressionModel: false)
+    #expect(tabular.substitutedWeight == .init(value: 4500, unit: .pounds))
+    #expect(charted.substitutedWeight == nil)
+    #expect(tabular.climbGradient.nominalOrClamped == charted.climbGradient.nominalOrClamped)
+
+    let extrapolated = try climbTab(weightLb: 4200, useRegressionModel: true)
+    #expect(extrapolated.substitutedWeight == nil)
+    #expect(extrapolated.climbGradient.nominal != nil)
+
+    let tooHeavy = try climbTab(weightLb: 6100, useRegressionModel: false)
+    #expect(tooHeavy.substitutedWeight == nil)
   }
 }

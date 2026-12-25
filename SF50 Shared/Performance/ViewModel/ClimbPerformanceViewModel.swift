@@ -23,6 +23,7 @@ public import SwiftData
 /// - ``climbSpeed`` - Recommended climb speed (KIAS)
 /// - ``climbRate`` - Expected climb rate (ft/min)
 /// - ``climbGradient`` - Expected climb gradient (ft/nm)
+/// - ``substitutedWeight`` - The charted weight the figures are for, if not the airplane's own
 ///
 /// ## OAT Calculation
 ///
@@ -66,6 +67,12 @@ public final class ClimbPerformanceViewModel {
   public private(set) var climbSpeed: Value<Measurement<UnitSpeed>>
   public private(set) var climbRate: Value<Measurement<UnitSpeed>>
   public private(set) var climbGradient: Value<Measurement<UnitSlope>>
+
+  /// The charted weight whose climb figures stand in for a lighter airplane's, or `nil` where the
+  /// figures are for the airplane's own weight.
+  ///
+  /// Only the tabular model substitutes figures; the regression model extrapolates to the weight.
+  public private(set) var substitutedWeight: Measurement<UnitMass>?
 
   /// TAS from IAS using full barometric formula with ISA pressure and actual OAT.
   public var climbSpeedTAS: Value<Measurement<UnitSpeed>> {
@@ -210,6 +217,7 @@ public final class ClimbPerformanceViewModel {
       climbSpeed = .invalid
       climbRate = .invalid
       climbGradient = .invalid
+      substitutedWeight = nil
       return
     }
     climbSpeed = m.enrouteClimbSpeedKIAS.map { value, uncertainty in
@@ -230,6 +238,14 @@ public final class ClimbPerformanceViewModel {
         uncertainty.map { Measurement(value: $0, unit: UnitSlope.feetPerNauticalMile) }
       )
     }
+    substitutedWeight = substitutedWeight(in: m)
+  }
+
+  private func substitutedWeight(in model: any PerformanceModel) -> Measurement<UnitMass>? {
+    guard case .offscaleLow(.some) = model.enrouteClimbGradientFtNM,
+      case .belowLightest(let chartedLb) = model.enrouteClimbUncoveredWeight
+    else { return nil }
+    return .init(value: chartedLb, unit: .pounds)
   }
 
   // MARK: Deinitialization

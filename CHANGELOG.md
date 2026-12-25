@@ -20,6 +20,8 @@ changed in the cockpit rather than what changed in the code.
 - Climb and go-around profiles are plotted when the airplane weighs less than
   4,500 lb, the lightest weight in the AFM’s climb charts. Regression estimates
   the climb at your weight. Tabular uses the 4,500 lb figures and says so.
+- The Climb tab gives speed, rate, and gradient below 4,500 lb in the same way,
+  where it used to go blank.
 
 ## 4.0.2
 

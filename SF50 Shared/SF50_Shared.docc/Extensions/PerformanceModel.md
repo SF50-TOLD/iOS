@@ -12,6 +12,7 @@
 - ``enrouteClimbGradientFtNM``
 - ``enrouteClimbRateFtMin``
 - ``enrouteClimbSpeedKIAS``
+- ``enrouteClimbUncoveredWeight``
 
 ### Landing Performance
 
