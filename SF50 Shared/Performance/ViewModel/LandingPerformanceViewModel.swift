@@ -1,7 +1,6 @@
 public import Defaults
 public import Foundation
 public import Observation
-import Sentry
 public import SwiftData
 
 /// View model for landing performance calculations.
@@ -36,9 +35,11 @@ public final class LandingPerformanceViewModel: BasePerformanceViewModel {
   public private(set) var landingDistance: Value<Measurement<UnitLength>>
   public private(set) var meetsGoAroundClimbGradient: Value<Bool>
   public private(set) var landingReport: LandingReport?
-  public private(set) var notes: [PerformanceNote] = []
 
   // MARK: Computed Properties
+
+  /// What to say beside the figures.
+  public var notes: [ReportNote] { landingReport?.shownNotes ?? [] }
 
   public var NOTAMCount: Int {
     guard let notam, !notam.isEmpty else { return 0 }
@@ -73,8 +74,6 @@ public final class LandingPerformanceViewModel: BasePerformanceViewModel {
 
   public init(
     container: ModelContainer,
-    calculationService: any PerformanceCalculationService = DefaultPerformanceCalculationService
-      .shared,
     notamLoader: (any NOTAMLoaderProtocol)? = nil
   ) {
     Vref = .notAvailable
@@ -84,7 +83,6 @@ public final class LandingPerformanceViewModel: BasePerformanceViewModel {
 
     super.init(
       container: container,
-      calculationService: calculationService,
       notamLoader: notamLoader,
       defaultFlapSetting: .flaps100
     )
@@ -93,40 +91,11 @@ public final class LandingPerformanceViewModel: BasePerformanceViewModel {
   // MARK: Calculation
 
   override public func recalculate() {
-    guard let model else {
-      Vref = .notAvailable
-      landingRun = .notAvailable
-      landingDistance = .notAvailable
-      meetsGoAroundClimbGradient = .notAvailable
-      landingReport = nil
-      notes = []
-      return
-    }
-
-    do {
-      let settings = Defaults.Keys.performanceSettings
-      let report = try calculationService.calculateLanding(
-        for: model,
-        safetyFactor: settings.landingSafetyFactor(for: notam?.contamination),
-        VREFAdditiveKts: settings.VREFAdditiveKts
-      )
-      landingReport = report
-      Vref = report.results.Vref
-      landingRun = report.results.landingRun
-      landingDistance = report.results.landingDistance
-      meetsGoAroundClimbGradient = report.results.meetsGoAroundClimbGradient
-      notes = noteInputs.map { PerformanceNotes.landingNotes(for: report, inputs: $0) } ?? []
-    } catch {
-      SentrySDK.logger.error(
-        "Unexpected landing calculation error: \(error.localizedDescription)",
-        attributes: ["airport": airport?.locationID ?? "unknown"]
-      )
-      Vref = .invalid
-      landingRun = .invalid
-      landingDistance = .invalid
-      meetsGoAroundClimbGradient = .invalid
-      landingReport = nil
-      notes = []
-    }
+    let report = request(.landing).map(calculator.landing)
+    landingReport = report
+    Vref = report?.results.Vref.reading ?? .notAvailable
+    landingRun = report?.results.landingRun.reading ?? .notAvailable
+    landingDistance = report?.results.landingDistance.reading ?? .notAvailable
+    meetsGoAroundClimbGradient = report?.results.meetsGoAroundClimbGradient.value ?? .notAvailable
   }
 }

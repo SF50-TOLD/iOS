@@ -27,10 +27,57 @@
         }
       }
     },
+    "%@ is above the AFM’s highest, %@." : {
+      "comment" : "E.g. “Weight is above the AFM’s highest, 6,000 lb.”",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ is above the AFM’s highest, %2$@."
+          }
+        }
+      }
+    },
+    "%@ is above the limit of %@." : {
+      "comment" : "E.g. “Tailwind is above the limit of 10 kts.”",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ is above the limit of %2$@."
+          }
+        }
+      }
+    },
+    "%@ is below the AFM’s lowest, %@." : {
+      "comment" : "E.g. “Weight is below the AFM’s lowest, 4,500 lb.”",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ is below the AFM’s lowest, %2$@."
+          }
+        }
+      }
+    },
+    "%@ is below the limit of %@." : {
+      "comment" : "E.g. “Temperature is below the limit of -40°.”",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ is below the limit of %2$@."
+          }
+        }
+      }
+    },
     "Africa" : {
 
     },
     "Airport" : {
+
+    },
+    "Airport elevation" : {
 
     },
     "Antarctica" : {
@@ -51,16 +98,37 @@
     "Choose an airport in SF50 TOLD, or name one in the shortcut." : {
 
     },
+    "climb gradient" : {
+
+    },
+    "climb rate" : {
+
+    },
+    "climb speed" : {
+
+    },
     "Compact Snow" : {
       "comment" : "A runway condition."
     },
     "Configuration not authorized" : {
 
     },
+    "Contaminant depth" : {
+
+    },
+    "Contamination" : {
+
+    },
+    "Corrected for more than the AFM has data for: %@." : {
+      "comment" : "The argument lists figures, e.g. “ground run and total distance”."
+    },
     "Couldn’t open the navigation data." : {
 
     },
     "Couldn’t use the navigation data that was downloaded." : {
+
+    },
+    "Downhill — %@" : {
 
     },
     "Download terrain data for this region in Settings." : {
@@ -80,6 +148,9 @@
     },
     "Europe" : {
 
+    },
+    "Extrapolated: %@." : {
+      "comment" : "The argument lists figures, e.g. “ground run and total distance”."
     },
     "Failed to read terrain file: %@" : {
 
@@ -105,10 +176,51 @@
     "Flight Phase" : {
 
     },
+    "From %@, not the AFM: %@." : {
+      "comment" : "The first argument lists documents, the second figures.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "From %1$@, not the AFM: %2$@."
+          }
+        }
+      }
+    },
+    "From data that isn’t FAA-approved: %@." : {
+      "comment" : "The argument lists figures, e.g. “ground run and total distance”."
+    },
+    "Fuel" : {
+
+    },
     "Generation %@ has no database on disk." : {
 
     },
+    "Given as a lower limit, so the true value may be higher: %@." : {
+      "comment" : "The argument lists figures, e.g. “ground run and total distance”."
+    },
+    "Given as an upper limit, so the true value may be lower: %@." : {
+      "comment" : "The argument lists figures, e.g. “ground run and total distance”."
+    },
+    "Given for a level runway, so the true value is higher on this slope: %@." : {
+      "comment" : "The argument lists figures, e.g. “ground run and total distance”."
+    },
+    "Given for a level runway, with no credit for this slope: %@." : {
+      "comment" : "The argument lists figures, e.g. “ground run and total distance”."
+    },
+    "go-around climb" : {
+
+    },
+    "ground run" : {
+
+    },
     "headwind" : {
+
+    },
+    "Headwind" : {
+
+    },
+    "Headwind — %@" : {
 
     },
     "Headwind %@" : {
@@ -154,6 +266,20 @@
     "North America" : {
 
     },
+    "Not available: %@." : {
+      "comment" : "The argument lists figures, e.g. “ground run and total distance”."
+    },
+    "Not included in the %@: %@." : {
+      "comment" : "The first argument lists figures, e.g. “ground run and total distance”. The second is an effect on them, e.g. “rolling takeoff lengthens the takeoff distance”.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Not included in the %1$@: %2$@."
+          }
+        }
+      }
+    },
     "Oceania" : {
 
     },
@@ -174,6 +300,9 @@
     "Open SF50 TOLD and let it finish loading airport data." : {
 
     },
+    "Pressure altitude" : {
+
+    },
     "Preview Failed" : {
 
     },
@@ -186,8 +315,20 @@
     "Runway condition code %@" : {
       "comment" : "A runway condition, spoken aloud. The argument is the runway condition code, 1 through 6."
     },
+    "Runway slope" : {
+
+    },
     "RwyCC %@" : {
       "comment" : "A runway condition. The argument is the runway condition code, 1 through 6."
+    },
+    "Safety Factor — %@" : {
+
+    },
+    "See the AFM about %@." : {
+      "comment" : "The argument is a subject, e.g. “unpaved runway”."
+    },
+    "Shown for that value: %@." : {
+      "comment" : "The argument lists figures, e.g. “ground run and total distance”."
     },
     "Slush/Wet Snow %@" : {
       "comment" : "A runway condition. The argument is the depth of the slush or wet snow, in inches."
@@ -198,6 +339,12 @@
     "tailwind" : {
 
     },
+    "Tailwind" : {
+
+    },
+    "Tailwind — %@" : {
+
+    },
     "Tailwind %@" : {
 
     },
@@ -205,6 +352,9 @@
 
     },
     "Takeoff and landing numbers couldn’t be calculated" : {
+
+    },
+    "Temperature" : {
 
     },
     "Terrain data couldn’t be loaded." : {
@@ -218,6 +368,32 @@
     },
     "That airport isn’t in the database." : {
 
+    },
+    "The AFM doesn’t say whether a go-around meets the required climb gradient in these conditions." : {
+
+    },
+    "The AFM gives only the total distance for an unpaved runway." : {
+
+    },
+    "The AFM has no data for these conditions: %@." : {
+      "comment" : "The argument lists figures, e.g. “ground run and total distance”."
+    },
+    "The AFM has no ground run correction for an unpaved runway. This one includes the total distance’s as an estimate." : {
+
+    },
+    "The AFM has no slope correction for total distance. This one includes the ground run’s as an estimate." : {
+
+    },
+    "The AFM publishes nothing for condition code %@ on this surface: %@." : {
+      "comment" : "The second argument lists figures, e.g. “ground run and total distance”.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The AFM publishes nothing for condition code %1$@ on this surface: %2$@."
+          }
+        }
+      }
     },
     "The airport database needs to be reloaded." : {
 
@@ -240,6 +416,12 @@
     "The weather service sent an empty response." : {
 
     },
+    "These conditions are beyond the AFM’s data." : {
+
+    },
+    "total distance" : {
+
+    },
     "Try again later." : {
 
     },
@@ -255,6 +437,12 @@
     "Try re-downloading weather data later, or manually enter weather." : {
 
     },
+    "Unpaved Surface" : {
+
+    },
+    "Uphill — %@" : {
+
+    },
     "Water/Slush %@" : {
       "comment" : "A runway condition. The argument is the depth of the water or slush, in inches."
     },
@@ -264,10 +452,19 @@
     "Weather layers couldn’t be loaded" : {
 
     },
+    "Weight" : {
+
+    },
     "Wet Runway" : {
       "comment" : "A runway condition."
     },
+    "Wet Unpaved Surface" : {
+
+    },
     "Wind along course under 5 knots" : {
+
+    },
+    "Zero-fuel weight" : {
 
     }
   },

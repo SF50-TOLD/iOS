@@ -46,15 +46,11 @@ For background performance calculations, domain models are converted to
 ```swift
 // Create snapshots for background calculation
 let airportInput = AirportInput(from: airport)
-let runwayInput = RunwayInput(from: runway, airport: airport)
-let notamInput = runway.notam.map { NOTAMInput(from: $0) }
+let runwayInput = RunwayInput(from: runway, airport: airport, notam: notam)
 
-// Pass to performance model (actor-safe)
-let model = RegressionPerformanceModelG1(
-    conditions: conditions,
-    configuration: configuration,
-    runway: runwayInput,
-    notam: notamInput
+// Pass to the calculator (actor-safe)
+let report = PerformanceCalculator(.g1, useRegressionModel: true).takeoff(
+    .init(.takeoff, on: runwayInput, conditions: conditions, configuration: configuration)
 )
 ```
 

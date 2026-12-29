@@ -45,7 +45,7 @@ extension LandingDistanceView {
     guard let available = performance.availableLandingDistance else { return nil }
 
     switch performance.landingDistance {
-      case .value(let distance):
+      case .value(let distance), .offscaleLow(clamped: .some(let distance)):
         return verdict(required: distance, upperEstimate: distance, available: available)
       case .valueWithUncertainty(let distance, let uncertainty):
         return verdict(

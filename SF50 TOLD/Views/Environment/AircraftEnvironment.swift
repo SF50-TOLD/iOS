@@ -4,7 +4,7 @@ import SwiftUI
 // MARK: - Environment
 
 private struct AircraftKey: EnvironmentKey {
-  static let defaultValue = Aircraft.sf50(.g2(updatedThrustSchedule: false))
+  static let defaultValue = SF50Variant.g2(updatedThrustSchedule: false)
 }
 
 extension EnvironmentValues {
@@ -12,7 +12,7 @@ extension EnvironmentValues {
   ///
   /// This provides the effective aircraft, accounting for legacy
   /// `updatedThrustSchedule` settings when `aircraft` is not explicitly set.
-  var aircraft: Aircraft {
+  var aircraft: SF50Variant {
     get { self[AircraftKey.self] }
     set { self[AircraftKey.self] = newValue }
   }

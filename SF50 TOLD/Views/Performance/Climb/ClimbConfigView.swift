@@ -20,7 +20,7 @@ struct ClimbConfigView: View {
   @Default(.temperatureUnit)
   private var temperatureUnit
 
-  private var limitations: AircraftLimitations {
+  private var limitations: SF50Limitations {
     aircraft.limitations
   }
 

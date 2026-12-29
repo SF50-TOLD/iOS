@@ -54,7 +54,7 @@ func timeline(
 
 The calculation itself is not in this target. `RunwayPerformanceService` in SF50 Shared loads the
 airport from the shared app-group store, fetches current weather through `WeatherLoader`, and runs
-`DefaultPerformanceCalculationService` over every runway — the same pipeline the app's own screens
+`PerformanceCalculator` over every runway — the same pipeline the app's own screens
 use, and the same one the App Intents surfaces call. The provider's only job is to turn the result
 into a ``RunwayWidgetEntry``.
 

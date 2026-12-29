@@ -2,7 +2,6 @@ import Defaults
 public import Foundation
 public import MeasurementKit
 public import Observation
-import Sentry
 public import SwiftData
 
 /// View model for en route climb performance calculations.
@@ -74,19 +73,11 @@ public final class ClimbPerformanceViewModel {
   /// Only the tabular model substitutes figures; the regression model extrapolates to the weight.
   public private(set) var substitutedWeight: Measurement<UnitMass>?
 
-  /// TAS from IAS using full barometric formula with ISA pressure and actual OAT.
-  public var climbSpeedTAS: Value<Measurement<UnitSpeed>> {
-    climbSpeed.map { IAS, uncertainty in
-      let altitudeFt = altitude.converted(to: .feet).value
-      let OATC = OAT.converted(to: .celsius).value
-      let P = pressureAtAltitude(
-        seaLevelPressurePa: standardSeaLevelPressureHPa * 100,
-        altitudeM: altitudeFt * feetToMeters
-      )
-      let TASMultiplier = trueAirspeed(indicatedAirspeedKts: 1.0, pressurePa: P, temperatureC: OATC)
-      return (IAS * TASMultiplier, uncertainty.map { $0 * TASMultiplier })
-    }
-  }
+  /// What to say beside the figures.
+  public private(set) var notes: [ReportNote] = []
+
+  /// The true airspeed of ``climbSpeed``.
+  public private(set) var climbSpeedTAS: Value<Measurement<UnitSpeed>>
 
   /// Mach number for current climb speed
   public var climbMach: Value<Double> {
@@ -114,6 +105,7 @@ public final class ClimbPerformanceViewModel {
     climbSpeed = .notAvailable
     climbRate = .notAvailable
     climbGradient = .notAvailable
+    climbSpeedTAS = .notAvailable
 
     setupObservation()
     recalculate()
@@ -172,80 +164,25 @@ public final class ClimbPerformanceViewModel {
   // MARK: Calculation
 
   private func recalculate() {
-    // Calculate weight
-    let weight = Defaults[.emptyWeight] + Defaults[.payload] + fuel * Defaults[.fuelDensity]
-
-    // Create configuration
-    let configuration = Configuration(
-      weight: weight,
-      flapSetting: .flapsUp,
-      iceProtection: iceProtection
-    )
-
-    // Create conditions
-    let conditions = Conditions(
-      windDirection: nil,
-      windSpeed: nil,
-      temperature: OAT,
-      seaLevelPressure: nil
-    )
-
-    // Create a dummy runway input for climb calculations
-    // (not used for enroute climb, but required by model initializer)
-    let dummyRunway = RunwayInput(
-      id: "CLIMB",
-      elevation: altitude,
-      trueHeading: Measurement(value: 0, unit: UnitAngle.degrees),
-      gradient: 0.0,
-      length: Measurement(value: 10_000, unit: UnitLength.feet),
-      takeoffRun: nil,
-      takeoffDistance: Measurement(value: 10_000, unit: UnitLength.feet),
-      landingDistance: nil,
-      notam: nil,
-      airportVariation: Measurement(value: 0, unit: UnitAngle.degrees)
-    )
-
-    let m: any PerformanceModel
-    do {
-      m = try PerformanceCalculator(settings: Defaults.Keys.performanceSettings).model(
-        conditions: conditions,
-        configuration: configuration,
-        runway: dummyRunway
+    let weight = Defaults[.emptyWeight] + Defaults[.payload] + fuel * Defaults[.fuelDensity],
+      schedule = ClimbSchedule.enroute(antiIce: iceProtection),
+      profile = Defaults.Keys.performanceCalculator.climbProfile(
+        .init(
+          loadout: .init(weight: weight),
+          schedules: [schedule],
+          levels: [.init(altitude: altitude, conditions: .init(temperature: OAT))]
+        )
       )
-    } catch {
-      SentrySDK.capture(error: error)
-      climbSpeed = .invalid
-      climbRate = .invalid
-      climbGradient = .invalid
-      substitutedWeight = nil
-      return
+    guard let climb = profile.levels.first?.climbData(for: schedule) else {
+      preconditionFailure("A climb profile has a level for each altitude asked for")
     }
-    climbSpeed = m.enrouteClimbSpeedKIAS.map { value, uncertainty in
-      (
-        Measurement(value: value, unit: UnitSpeed.knots),
-        uncertainty.map { Measurement(value: $0, unit: UnitSpeed.knots) }
-      )
-    }
-    climbRate = m.enrouteClimbRateFtMin.map { value, uncertainty in
-      (
-        Measurement(value: value, unit: UnitSpeed.feetPerMinute),
-        uncertainty.map { Measurement(value: $0, unit: UnitSpeed.feetPerMinute) }
-      )
-    }
-    climbGradient = m.enrouteClimbGradientFtNM.map { value, uncertainty in
-      (
-        Measurement(value: value, unit: UnitSlope.feetPerNauticalMile),
-        uncertainty.map { Measurement(value: $0, unit: UnitSlope.feetPerNauticalMile) }
-      )
-    }
-    substitutedWeight = substitutedWeight(in: m)
-  }
 
-  private func substitutedWeight(in model: any PerformanceModel) -> Measurement<UnitMass>? {
-    guard case .offscaleLow(.some) = model.enrouteClimbGradientFtNM,
-      case .belowLightest(let chartedLb) = model.enrouteClimbUncoveredWeight
-    else { return nil }
-    return .init(value: chartedLb, unit: .pounds)
+    climbSpeed = climb.speed.reading
+    climbRate = climb.rate.reading
+    climbGradient = climb.gradient.reading
+    climbSpeedTAS = climb.trueAirspeedReading
+    substitutedWeight = climb.substitutedWeight
+    notes = profile.notes.filter(\.isShown).map(ReportNote.package)
   }
 
   // MARK: Deinitialization

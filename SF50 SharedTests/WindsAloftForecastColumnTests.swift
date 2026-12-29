@@ -4,7 +4,7 @@ import Testing
 
 @testable import SF50_Shared
 
-/// The climb profile reads a winds aloft forecast's levels as observations, and a level the
+/// The climb profile climbs through a winds aloft forecast's levels, and a level the
 /// forecast reports no temperature for falls back to the standard atmosphere.
 struct WindsAloftForecastColumnTests {
 
@@ -16,8 +16,8 @@ struct WindsAloftForecastColumnTests {
   private func column(
     forecast: WindsAloftForecast? = nil,
     conditions: Conditions
-  ) -> [ClimbProfileGenerator.WindsAloftObservation] {
-    ClimbProfileGenerator.windsAloftObservations(
+  ) -> [ClimbLevel] {
+    ClimbLevel.column(
       for: forecast,
       conditions: conditions,
       fieldElevation: Self.fieldElevation
@@ -31,11 +31,16 @@ struct WindsAloftForecastColumnTests {
       .map { $0.temperature?.converted(to: .celsius).value }
 
     #expect(column.count == forecastTemperatures.count)
-    for (observation, forecast) in zip(column, forecastTemperatures) {
+    for (level, forecast) in zip(column, forecastTemperatures) {
       // Levels the forecast reports no temperature for fall back to standard, not to the entered
       // surface reading.
-      let expected = forecast ?? isaTemperature(altitudeFt: observation.altitudeFt)
-      #expect(observation.temperatureC.isApproximatelyEqual(to: expected, absoluteTolerance: 0.01))
+      let altitudeFt = level.altitude.converted(to: .feet).value,
+        temperature = try #require(level.conditions.temperature),
+        expected = forecast ?? isaTemperature(altitudeFt: altitudeFt)
+      #expect(
+        temperature.converted(to: .celsius).value
+          .isApproximatelyEqual(to: expected, absoluteTolerance: 0.01)
+      )
     }
   }
 }

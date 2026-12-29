@@ -13,11 +13,11 @@ import SF50_Shared
 ///   - input: Aircraft, weather, and runway configuration
 ///   - scenarios: What-if scenarios to calculate (includes "Forecast Conditions")
 /// - Returns: The rendered report and the name it carries when shared
-func generateTakeoffReport(input: PerformanceInput, scenarios: [PerformanceScenario]) throws
+func generateTakeoffReport(input: PerformanceInput, scenarios: [PerformanceScenario])
   -> Report
 {
   let reportData = TakeoffReportData(input: input, scenarios: scenarios)
-  let output = try reportData.generate()
+  let output = reportData.generate()
 
   let useAirportLocalTime = Defaults[.useAirportLocalTime]
   let template = TakeoffReportTemplate(input: input, useAirportLocalTime: useAirportLocalTime)
@@ -39,11 +39,11 @@ func generateTakeoffReport(input: PerformanceInput, scenarios: [PerformanceScena
 ///   - input: Aircraft, weather, and runway configuration
 ///   - scenarios: What-if scenarios to calculate (includes "Forecast Conditions")
 /// - Returns: The rendered report and the name it carries when shared
-func generateLandingReport(input: PerformanceInput, scenarios: [PerformanceScenario]) throws
+func generateLandingReport(input: PerformanceInput, scenarios: [PerformanceScenario])
   -> Report
 {
   let reportData = LandingReportData(input: input, scenarios: scenarios)
-  let output = try reportData.generate()
+  let output = reportData.generate()
 
   let useAirportLocalTime = Defaults[.useAirportLocalTime]
   let template = LandingReportTemplate(input: input, useAirportLocalTime: useAirportLocalTime)

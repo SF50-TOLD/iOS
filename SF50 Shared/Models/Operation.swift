@@ -19,6 +19,14 @@ public enum Operation: String, CaseIterable, Codable, Sendable {
     }
   }
 
+  /// The phase of flight whose data the leg reads.
+  var phase: Phase {
+    switch self {
+      case .takeoff: .takeoff
+      case .landing: .landing
+    }
+  }
+
   /// The leg the performance models' operation names.
   public init(_ operation: AircraftPerformance.Operation) {
     switch operation {

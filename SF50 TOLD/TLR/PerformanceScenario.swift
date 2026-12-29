@@ -86,7 +86,7 @@ struct PerformanceScenario: Sendable {
   ) -> (Conditions, Configuration, RunwayInput) {
     let adjustedTemp = baseConditions.temperature.map { $0 + deltaTemperature },
       adjustedWeight = baseConfiguration.weight + deltaWeight,
-      adjustedFlaps = flapSettingOverride?.performanceFlapSetting ?? baseConfiguration.flapSetting
+      adjustedFlaps = flapSettingOverride ?? baseConfiguration.flapSetting
 
     var adjustedWindDirection = baseConditions.windDirection
     var adjustedWindSpeed = baseConditions.windSpeed.map { $0 + deltaWindSpeed }

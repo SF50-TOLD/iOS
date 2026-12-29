@@ -1,8 +1,15 @@
 import Foundation
+import MeasurementKit
 
 @testable import SF50_Shared
 
 enum Helper {
+
+  private static let outsideCharts = climbData(
+    gradient: .offscaleHigh(clamped: nil),
+    speed: .offscaleHigh(clamped: nil),
+    trueAirspeed: .offscaleHigh(clamped: nil)
+  )
 
   static func createTestLeg(
     identifier: String? = "FIX",
@@ -45,32 +52,61 @@ enum Helper {
   }
 
   /// Creates a constant-gradient climb profile for testing.
-  /// Default: 300 ft/NM, 170 KIAS, ISA temps, zero wind, 29.92 inHg.
-  /// All five profile variants use the same gradient/speed for backward-compatible behavior.
+  /// Default: 300 ft/NM, 170 KIAS, ISA temps, zero wind.
+  /// All five climb schedules use the same gradient and speed.
   static func createTestClimbProfile(
     gradientFtPerNM: Double = 300,
+    ceilingFt: Double = .infinity,
     windDirectionDeg: Double = 0,
     windSpeedKts: Double = 0
   ) -> ClimbProfile {
-    // ISA standard temps: 15C at sea level, -56.5C at 36,089 ft (lapse rate 1.98C/1000ft)
-    let altitudes: [Double] = [0, 5000, 10000, 15000, 20000, 25000, 30000]
-    let dataPoints = altitudes.map { alt in
-      let climbData = ClimbProfile.ClimbData(
-        gradientFtPerNM: .value(gradientFtPerNM),
-        indicatedAirspeedKts: .value(170)
+    ClimbProfile(
+      levels: stride(from: 0.0, through: 30000, by: 5000).map { altitudeFt in
+        let climb =
+          altitudeFt <= ceilingFt
+          ? climbData(gradientFtPerNM: gradientFtPerNM, atFt: altitudeFt) : outsideCharts
+        return .init(
+          altitude: .init(value: altitudeFt, unit: .feet),
+          conditions: .init(
+            windDirection: .init(value: windDirectionDeg, unit: .degrees),
+            windSpeed: .init(value: windSpeedKts, unit: .knots)
+          ),
+          data: .init(uniqueKeysWithValues: ClimbSchedule.allSF50.map { ($0, climb) })
+        )
+      }
+    )
+  }
+
+  private static func climbData(gradientFtPerNM: Double, atFt altitudeFt: Double)
+    -> ClimbProfile.ClimbData
+  {
+    let speedKts = 170.0,
+      trueAirspeedKts = trueAirspeed(
+        indicatedAirspeedKts: speedKts,
+        pressurePa: pressureAtAltitude(
+          seaLevelPressurePa: standardSeaLevelPressure.converted(to: .newtonsPerMetersSquared)
+            .value,
+          altitudeM: altitudeFt * feetToMeters
+        ),
+        temperatureC: isaTemperature(altitudeFt: altitudeFt)
       )
-      return ClimbProfile.DataPoint(
-        altitudeFt: alt,
-        outsideAirTemperatureC: 15.0 - alt * 0.00198,
-        windDirectionDeg: windDirectionDeg,
-        windSpeedKts: windSpeedKts,
-        takeoff: climbData,
-        enrouteObstacle: climbData,
-        enrouteObstacleAntiIce: climbData,
-        enroute: climbData,
-        enrouteAntiIce: climbData
-      )
-    }
-    return ClimbProfile(dataPoints: dataPoints, seaLevelPressureInHg: 29.92)
+    return climbData(
+      gradient: .value(.init(value: gradientFtPerNM, unit: .feetPerNauticalMile)),
+      speed: .value(.init(value: speedKts, unit: .knots)),
+      trueAirspeed: .value(.init(value: trueAirspeedKts, unit: .knots))
+    )
+  }
+
+  private static func climbData(
+    gradient: Value<Measurement<UnitSlope>>,
+    speed: Value<Measurement<UnitSpeed>>,
+    trueAirspeed: Value<Measurement<UnitSpeed>>
+  ) -> ClimbProfile.ClimbData {
+    .init(
+      gradient: .init(field: .climbGradient, identity: .climbClimbGradient, value: gradient),
+      rate: .init(field: .climbRate, identity: .climbClimbRate, value: .notAvailable),
+      speed: .init(field: .climbSpeed, identity: .climbSpeedClimb, value: speed),
+      trueAirspeed: trueAirspeed
+    )
   }
 }

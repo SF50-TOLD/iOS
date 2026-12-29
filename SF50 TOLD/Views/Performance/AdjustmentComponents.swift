@@ -7,30 +7,38 @@ import SwiftUI
 
 struct BreakdownSection: View {
   let title: String
-  let breakdown: DistanceBreakdown
-  let total: Value<Measurement<UnitLength>>
+  let distance: ReportFigure<UnitLength>
+  let request: RunwayRequest
   var maximum: Measurement<UnitLength>?
 
   @Default(.runwayLengthUnit)
   private var runwayLengthUnit
 
+  @Default(.VREFAdditive)
+  private var VREFAdditive
+
   var body: some View {
     Section(title) {
-      LabeledContent("Base Distance") {
-        InterpolationView(value: breakdown.baseFt.toMeasurement(UnitLength.feet)) { distance in
-          Text(distance.converted(to: runwayLengthUnit), format: .length)
+      if let breakdown = distance.breakdown {
+        LabeledContent("Base Distance") {
+          Text(length(breakdown.base).converted(to: runwayLengthUnit), format: .length)
             .foregroundStyle(.secondary)
-        } displayUncertainty: { uncertainty in
-          Text("±\(uncertainty.converted(to: runwayLengthUnit), format: .length)")
+        }
+
+        ForEach(Array(breakdown.steps.enumerated()), id: \.offset) { _, adjustment in
+          LabeledContent {
+            Text(
+              length(adjustment.after - adjustment.before).converted(to: runwayLengthUnit),
+              format: .length(plusSign: true)
+            )
+          } label: {
+            Text(adjustment.localizedDescription(for: request, VREFAdditive: VREFAdditive))
+          }
         }
       }
 
-      ForEach(Array(adjustmentDisplays.enumerated()), id: \.offset) { _, display in
-        AdjustmentRow(display: display)
-      }
-
       LabeledContent(title) {
-        InterpolationView(value: total, maximum: maximum) { distance in
+        InterpolationView(value: distance.reading, maximum: maximum) { distance in
           Text(distance.converted(to: runwayLengthUnit), format: .length)
             .bold()
         } displayUncertainty: { uncertainty in
@@ -40,54 +48,44 @@ struct BreakdownSection: View {
     }
   }
 
-  private var adjustmentDisplays: [AdjustmentDisplay] {
-    var previousResultFt = breakdown.baseFt
-    return breakdown.adjustments.map { adjustment in
-      let deltaValueFt: Value<Double> = adjustment.resultFt - previousResultFt
-      let deltaFt = deltaValueFt.toMeasurement(UnitLength.feet)
-      previousResultFt = adjustment.resultFt
-      return AdjustmentDisplay(
-        description: adjustment.kind.localizedAttributedDescription,
-        deltaFt: deltaFt,
-        isWarning: adjustment.multiplier > 1.01
-      )
+  /// A number of a breakdown, which is in the unit the figure is.
+  private func length(_ number: Double) -> Measurement<UnitLength> {
+    .init(value: number, unit: distance.value.nominalOrClamped?.unit ?? .feet)
+  }
+}
+
+extension Breakdown {
+  /// The adjustments, with those that follow each other for the same reason made into one.
+  ///
+  /// The length on a contaminated runway takes several steps, none of which means much alone.
+  fileprivate var steps: [PerformanceAdjustment] {
+    adjustments.reduce(into: []) { steps, adjustment in
+      if let last = steps.last, last.kind == adjustment.kind, last.kind != .other {
+        steps[steps.count - 1] = last.followed(by: adjustment)
+      } else {
+        steps.append(adjustment)
+      }
     }
   }
 }
 
-// MARK: - Adjustment Row
-
-struct AdjustmentDisplay {
-  let description: AttributedString
-  let deltaFt: Value<Measurement<UnitLength>>
-  let isWarning: Bool
-}
-
-private struct AdjustmentRow: View {
-  let display: AdjustmentDisplay
-
-  @Default(.runwayLengthUnit)
-  private var runwayLengthUnit
-
-  var body: some View {
-    LabeledContent {
-      InterpolationView(value: display.deltaFt) { delta in
-        Text(
-          "\(delta.converted(to: runwayLengthUnit), format: .length(plusSign: true))"
-        )
-      } displayUncertainty: { uncertainty in
-        Text("±\(uncertainty.converted(to: runwayLengthUnit), format: .length)")
-      }
-    } label: {
-      Text(display.description)
-    }
+extension PerformanceAdjustment {
+  fileprivate func followed(by next: Self) -> Self {
+    .init(
+      kind: kind,
+      identity: identity,
+      name: name,
+      label: label,
+      before: before,
+      after: next.after
+    )
   }
 }
 
 // MARK: - Notes Section
 
 struct NotesSection: View {
-  let notes: [PerformanceNote]
+  let notes: [ReportNote]
 
   var body: some View {
     Section("Notes") {
@@ -97,21 +95,32 @@ struct NotesSection: View {
     }
   }
 
-  private var sortedNotes: [PerformanceNote] {
-    notes.sorted { $0.severity < $1.severity }
+  private var sortedNotes: [ReportNote] {
+    notes.filter(\.isCaution) + notes.filter { !$0.isCaution }
+  }
+}
+
+/// The notes that go under the figures they are about, cautions first.
+struct FigureNotesView: View {
+  let notes: [ReportNote]
+
+  var body: some View {
+    ForEach(Array(notes.filter(\.accompaniesFigures).enumerated()), id: \.offset) { _, note in
+      NoteRow(note: note)
+    }
   }
 }
 
 private struct NoteRow: View {
-  let note: PerformanceNote
+  let note: ReportNote
 
   var body: some View {
     HStack(alignment: .top, spacing: 8) {
-      Image(systemName: note.severity == .warning ? "exclamationmark.triangle" : "info.circle")
-        .accessibilityLabel(note.severity == .warning ? "Warning" : "Info")
-        .foregroundStyle(note.severity == .warning ? .red : .secondary)
+      Image(systemName: note.isCaution ? "exclamationmark.triangle" : "info.circle")
+        .accessibilityLabel(note.isCaution ? "Warning" : "Info")
+        .foregroundStyle(note.isCaution ? .red : .secondary)
       Text(note.preferredDescription)
-        .foregroundStyle(note.severity == .warning ? .red : .secondary)
+        .foregroundStyle(note.isCaution ? .red : .secondary)
     }
     .font(.subheadline)
   }
@@ -120,49 +129,44 @@ private struct NoteRow: View {
 // MARK: - Previews
 
 #Preview {
-  let sampleBreakdown = DistanceBreakdown(
-    baseFt: .value(1850),
-    adjustments: [
-      .init(
-        kind: .headwind(.init(value: 8, unit: .knots)),
-        multiplier: 0.944,
-        resultFt: .value(1850 * 0.944)
-      ),
-      .init(
-        kind: .uphillGradient(0.02),
-        multiplier: 1.07,
-        resultFt: .value(1850 * 0.944 * 1.07)
-      ),
-      .init(
-        kind: .safetyMargin(1.67),
-        multiplier: 1.67,
-        resultFt: .value(1850 * 0.944 * 1.07 * 1.67)
-      )
-    ]
-  )
-
-  let sampleWarningNotes: [PerformanceNote] = [
-    .takeoffDistanceExceedsAvailable(
-      required: .init(value: 5319, unit: .feet),
-      available: .init(value: 5000, unit: .feet)
+  let
+    runway = RunwayInput(
+      id: "30",
+      elevation: .init(value: 5, unit: .feet),
+      trueHeading: .init(value: 317, unit: .degrees),
+      gradient: 0.01,
+      length: .init(value: 2621, unit: .feet),
+      takeoffRun: nil,
+      takeoffDistance: nil,
+      landingDistance: nil,
+      notam: nil,
+      airportVariation: .init(value: -13, unit: .degrees)
     ),
-    .insufficientClimbGradient(
-      required: .init(value: 200, unit: .feetPerNauticalMile),
-      actual: .value(.init(value: 180, unit: .feetPerNauticalMile))
+    request = RunwayRequest(
+      .takeoff,
+      on: runway,
+      conditions: .init(
+        windDirection: .init(value: 317, unit: .degrees),
+        windSpeed: .init(value: 8, unit: .knots)
+      ),
+      configuration: .init(
+        weight: .init(value: 6100, unit: .pounds),
+        flapSetting: .flaps50
+      )
+    ),
+    report = PerformanceCalculator(
+      .g2Plus,
+      policies: .init(safetyFactorDry: 1.67),
+      useRegressionModel: true
     )
-  ]
-
-  let sampleInfoNotes: [PerformanceNote] = [
-    .rwyCCSafetyFactorNotApplied,
-    .contaminationSupplemental
-  ]
+    .takeoff(request)
 
   return List {
     BreakdownSection(
       title: String(localized: "Ground Run"),
-      breakdown: sampleBreakdown,
-      total: .value(.init(value: 2850, unit: .feet))
+      distance: report.results.takeoffRun,
+      request: request
     )
-    NotesSection(notes: sampleWarningNotes + sampleInfoNotes)
+    NotesSection(notes: report.shownNotes)
   }
 }

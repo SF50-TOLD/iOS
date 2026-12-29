@@ -10,7 +10,7 @@ extension ProcedurePathGenerator {
   struct StepperConfig {
     /// The climb figures and winds at a step.
     typealias Atmosphere = (
-      profile: ClimbProfile.ProfileType, gradient: Double,
+      schedule: ClimbSchedule, gradient: Double,
       TASKts: Double, windDirectionDeg: Double, windSpeedKts: Double
     )
 
@@ -23,34 +23,22 @@ extension ProcedurePathGenerator {
 
     /// Looks up atmospheric and performance data at the current step state.
     func lookupAtmosphere(state: StepState) -> Atmosphere? {
-      let profile = segments.activeProfile(
+      segments.usableSchedules(
+        in: climbProfile,
         elapsedSeconds: state.elapsedTimeSeconds,
         altitudeFt: state.altitudeFt
       )
-      if let gradient = climbProfile.gradient(at: state.altitudeFt, profile: profile),
-        let TASKts = climbProfile.trueAirspeed(at: state.altitudeFt, profile: profile)
-      {
-        let windDirectionDeg = climbProfile.windDirection(at: state.altitudeFt) ?? 0
-        let windSpeedKts = climbProfile.windSpeed(at: state.altitudeFt) ?? 0
-        return (profile, gradient, TASKts, windDirectionDeg, windSpeedKts)
-      }
+      .lazy
+      .compactMap { atmosphere(on: $0, atFt: state.altitudeFt) }
+      .first
+    }
 
-      // Active profile's tabular data may be exhausted (e.g., takeoff tables cap at
-      // 10,000 ft). Fall back to subsequent segments that cover higher altitudes.
-      for fallback in segments.fallbackProfiles(
-        elapsedSeconds: state.elapsedTimeSeconds,
-        altitudeFt: state.altitudeFt
-      ) {
-        if let gradient = climbProfile.gradient(at: state.altitudeFt, profile: fallback),
-          let TASKts = climbProfile.trueAirspeed(at: state.altitudeFt, profile: fallback)
-        {
-          let windDirectionDeg = climbProfile.windDirection(at: state.altitudeFt) ?? 0
-          let windSpeedKts = climbProfile.windSpeed(at: state.altitudeFt) ?? 0
-          return (fallback, gradient, TASKts, windDirectionDeg, windSpeedKts)
-        }
-      }
-
-      return nil
+    private func atmosphere(on schedule: ClimbSchedule, atFt altitudeFt: Double) -> Atmosphere? {
+      guard let gradient = climbProfile.gradientFtPerNM(at: altitudeFt, schedule: schedule),
+        let TASKts = climbProfile.trueAirspeedKts(at: altitudeFt, schedule: schedule)
+      else { return nil }
+      let wind = climbProfile.wind(at: altitudeFt)
+      return (schedule, gradient, TASKts, wind.directionDeg, wind.speedKts)
     }
 
     /// Trapezoidal altitude integration over one step.
@@ -58,10 +46,10 @@ extension ProcedurePathGenerator {
       g1: Double,
       airStepNM: Double,
       altitudeFt: Double,
-      profile: ClimbProfile.ProfileType
+      schedule: ClimbSchedule
     ) -> Double {
       let predictedAlt = altitudeFt + g1 * airStepNM
-      let g2 = climbProfile.gradient(at: predictedAlt, profile: profile) ?? g1
+      let g2 = climbProfile.gradientFtPerNM(at: predictedAlt, schedule: schedule) ?? g1
       return (g1 + g2) / 2.0 * airStepNM
     }
 
@@ -208,7 +196,7 @@ extension ProcedurePathGenerator {
         g1: atmo.gradient,
         airStepNM: airStepNM,
         altitudeFt: state.altitudeFt,
-        profile: atmo.profile
+        schedule: atmo.schedule
       )
 
       var nextAlt = state.altitudeFt + rawAltGain
@@ -231,7 +219,7 @@ extension ProcedurePathGenerator {
         altGain: altGain,
         nextAlt: nextAlt,
         gradient: atmo.gradient,
-        profile: atmo.profile,
+        schedule: atmo.schedule,
         nextCoord: nextCoord
       )
     }
@@ -290,9 +278,9 @@ extension ProcedurePathGenerator {
             ? distToTarget / ProcedurePathGenerator.groundStepNM : 1.0
           let partialAirNM = fraction * step.airStepNM
           let partialG2 =
-            config.climbProfile.gradient(
+            config.climbProfile.gradientFtPerNM(
               at: state.altitudeFt + step.gradient * partialAirNM,
-              profile: step.profile
+              schedule: step.schedule
             )
             ?? step.gradient
           let partialAltGain = (step.gradient + partialG2) / 2.0 * partialAirNM
@@ -368,9 +356,9 @@ extension ProcedurePathGenerator {
           let partialGroundNM = ProcedurePathGenerator.groundStepNM * fraction
           let partialAirNM = partialGroundNM / step.gsRatio
           let partialG2 =
-            config.climbProfile.gradient(
+            config.climbProfile.gradientFtPerNM(
               at: state.altitudeFt + step.gradient * partialAirNM,
-              profile: step.profile
+              schedule: step.schedule
             )
             ?? step.gradient
           let partialAltGain = (step.gradient + partialG2) / 2.0 * partialAirNM
@@ -414,9 +402,9 @@ extension ProcedurePathGenerator {
           let partialGroundNM = ProcedurePathGenerator.groundStepNM * fraction
           let partialAirNM = partialGroundNM / step.gsRatio
           let partialG2 =
-            config.climbProfile.gradient(
+            config.climbProfile.gradientFtPerNM(
               at: state.altitudeFt + step.gradient * partialAirNM,
-              profile: step.profile
+              schedule: step.schedule
             )
             ?? step.gradient
           let partialAltGain = (step.gradient + partialG2) / 2.0 * partialAirNM
@@ -472,9 +460,9 @@ extension ProcedurePathGenerator {
           let partialGroundNM = ProcedurePathGenerator.groundStepNM * fraction
           let partialAirNM = partialGroundNM / step.gsRatio
           let partialG2 =
-            config.climbProfile.gradient(
+            config.climbProfile.gradientFtPerNM(
               at: state.altitudeFt + step.gradient * partialAirNM,
-              profile: step.profile
+              schedule: step.schedule
             )
             ?? step.gradient
           let partialAltGain = (step.gradient + partialG2) / 2.0 * partialAirNM
@@ -538,7 +526,7 @@ extension ProcedurePathGenerator {
       let altGain: Double
       let nextAlt: Double
       let gradient: Double
-      let profile: ClimbProfile.ProfileType
+      let schedule: ClimbSchedule
       let nextCoord: CLLocationCoordinate2D
     }
   }
@@ -656,7 +644,7 @@ extension ProcedurePathGenerator {
         g1: atmo.gradient,
         airStepNM: airStepNM,
         altitudeFt: state.altitudeFt,
-        profile: atmo.profile
+        schedule: atmo.schedule
       )
 
       return ArcStep(

@@ -122,7 +122,7 @@ struct SettingsView: View {
           Text("Safety Factors")
         } footer: {
           Text(
-            "A wet runway takes the dry factor on top of the AFM’s 15% wet-runway increase. The contaminated factor applies to standing water, slush, and snow."
+            "A wet runway takes the dry factor for landing, on top of the AFM’s 15% wet-runway increase. The contaminated factor applies to standing water, slush, and snow, and to takeoffs from any runway that isn’t dry, because the AFM has only dry takeoff data. If it’s less than the dry factor, the dry factor is used."
           )
         }
 

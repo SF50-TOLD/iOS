@@ -45,6 +45,10 @@ class TakeoffReportTemplate: BaseReportTemplate<
     performance.isValid
   }
 
+  override func notes(of performance: TakeoffRunwayPerformance) -> [ReportNote] {
+    performance.notes
+  }
+
   /// Climb gradient is always feet per nautical mile, whatever distance unit is preferred, so
   /// the header has to say so rather than let the reader assume the distance unit above.
   override func textTitle() -> String {
@@ -60,8 +64,8 @@ class TakeoffReportTemplate: BaseReportTemplate<
     [
       "PTOW \(whole(input.weight.converted(to: weightUnit).value))"
         + " BEW \(whole(input.emptyWeight.converted(to: weightUnit).value))"
-        + " FLAPS \(textFlapSetting(input.flapSetting))"
-        + " SF \(decimal(input.safetyFactor, places: 2))"
+        + " FLAPS \(textFlapSetting(input.flapSetting))",
+      textSafetyFactors()
     ]
   }
 
@@ -126,10 +130,9 @@ class TakeoffReportTemplate: BaseReportTemplate<
           Td(input.airport.locationID)
           Td(input.runway.name)
           Td(
-            (input.conditions.temperature ?? standardTemperature).converted(to: temperatureUnit)
-              .formatted(
-                .temperature
-              )
+            input.conditions.temperature(at: input.airport.elevation)
+              .converted(to: temperatureUnit)
+              .formatted(.temperature)
           )
           Td(
             format(windDirection: input.conditions.windDirection, speed: input.conditions.windSpeed)

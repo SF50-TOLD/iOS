@@ -4,21 +4,21 @@ Generating a climb performance profile, projecting it along an instrument proced
 
 ## Overview
 
-SF50 TOLD analyzes obstacle clearance along departure and missed-approach paths through a three-stage pipeline. First, `ClimbProfileGenerator` distills winds-aloft observations and aircraft weight into altitude-varying climb gradients and speeds. Then `ProcedurePathGenerator` steps through the legs of an instrument procedure, using the climb profile and wind data to produce a geographic flight path with altitudes. Finally, `ProcedureTerrainPathGenerator` enriches that path with terrain elevations and obstacle heights sampled across a lateral corridor, producing a `ProcedureTerrainPath` ready for display.
+SF50 TOLD analyzes obstacle clearance along departure and missed-approach paths through a three-stage pipeline. First, a `PerformanceCalculator` turns winds aloft and aircraft weight into a `ClimbProfile` of altitude-varying climb gradients and speeds. Then `ProcedurePathGenerator` steps through the legs of an instrument procedure, using the climb profile and wind data to produce a geographic flight path with altitudes. Finally, `ProcedureTerrainPathGenerator` enriches that path with terrain elevations and obstacle heights sampled across a lateral corridor, producing a `ProcedureTerrainPath` ready for display.
 
 ## Stage 1: Generating a Climb Profile
 
-`ClimbProfileGenerator` is a stateless enum that accepts winds-aloft observations, aircraft weight, aircraft type, and sea-level pressure, and returns a `ClimbProfile`.
+`PerformanceCalculator/climbProfile(weight:through:)` takes the aircraft's weight and the air it climbs through, and returns a `ClimbProfile`.
 
 ### Inputs
 
-Each `ClimbProfileGenerator/WindsAloftObservation` supplies temperature, wind direction, and wind speed at a given altitude. The generator evaluates climb performance equations at every observed altitude using either regression curves or tabular AFM data (selected by the `useRegressionModel` flag).
+Each `ClimbLevel` supplies the temperature, wind and altimeter setting at a given altitude. `ClimbLevel/column(for:conditions:fieldElevation:)` makes them from a winds aloft forecast and the conditions at the field. The calculator reads the climb data at every level, at its pressure altitude, from either the AFM tables or the equations fitted to them.
 
-The charts start at 4,500 lb. For a lighter aircraft the regression model extrapolates to its weight, and the tabular model gives the 4,500 lb figures, marked as offscale; `ClimbProfile/uncoveredWeight(for:)` reports either. Neither model gives figures for an aircraft heavier than the charts cover, or for altitudes and temperatures outside them.
+The charts start at 4,500 lb. For a lighter aircraft the regression model extrapolates to its weight, and the tabular model gives the 4,500 lb figures, marked as offscale; `ClimbProfile/substitutedWeight(for:)` reports that. The tabular model gives no figures for an aircraft heavier than the charts cover, or for altitudes and temperatures outside them. The regression model extrapolates there too, and `ClimbProfile/isExtrapolated(upTo:schedule:)` reports it. Its figures can fall to no climb at all, which `ClimbProfile/lowestAltitudeWithoutClimb(from:to:schedule:)` finds.
 
 ### Climb Schedules
 
-At each altitude the generator computes five independent climb schedules. All five are included in every `ClimbProfile`, and consumers select which schedule to use for each segment of the climb via `ClimbProfile/ProfileType`:
+At each altitude the calculator computes five independent climb schedules. All five are included in every `ClimbProfile`, and consumers select which `ClimbSchedule` to use for each segment of the climb:
 
 | Schedule                    | Speed                   | Anti-Ice |
 | --------------------------- | ----------------------- | -------- |
@@ -30,11 +30,11 @@ At each altitude the generator computes five independent climb schedules. All fi
 
 ### Output
 
-The resulting `ClimbProfile` stores an array of `ClimbProfile/DataPoint` values sorted by altitude. Each data point carries the atmospheric conditions plus a `ClimbProfile/ClimbData` (gradient in ft/NM and indicated airspeed) for every schedule. The profile provides interpolation methods — `ClimbProfile/gradient(at:profile:)` and `ClimbProfile/trueAirspeed(at:profile:)` — that linearly interpolate between data points for any intermediate altitude, and integration methods — `ClimbProfile/altitude(after:from:profile:)` and `ClimbProfile/distance(from:to:profile:)` — that use trapezoidal integration over small steps to account for the altitude-varying gradient.
+The resulting `ClimbProfile` stores an array of `ClimbProfile/Level` values sorted by altitude. Each level carries the atmospheric conditions plus a `ClimbProfile/ClimbData` (gradient, rate and airspeeds) for every schedule. The profile provides interpolation methods — `ClimbProfile/gradient(at:schedule:)` and `ClimbProfile/trueAirspeed(at:schedule:)` — that linearly interpolate between data points for any intermediate altitude, and integration methods — `ClimbProfile/altitude(after:from:schedule:)` and `ClimbProfile/distance(from:to:schedule:)` — that use trapezoidal integration over small steps to account for the altitude-varying gradient.
 
 ## Stage 2: Building a Procedure Path
 
-`ProcedurePathGenerator` converts a sequence of instrument procedure legs into a geographic flight path with computed altitudes. It is initialized with a climb profile, climb schedule, and magnetic variation, then offers two entry points:
+`ProcedurePathGenerator` converts a sequence of instrument procedure legs into a geographic flight path with computed altitudes. It is initialized with a climb profile, climb plan, and magnetic variation, then offers two entry points:
 
 - `ProcedurePathGenerator/departurePath(from:takeoffPoint:takeoffPointAltitudeFt:)`
 - `ProcedurePathGenerator/missedApproachPath(from:startCoordinate:startAltitudeFt:)`
@@ -72,19 +72,20 @@ Terrain and obstacle data may not cover the entire path. Two computed properties
 ## Complete Example
 
 ```swift
-// Stage 1: Build a climb profile from winds-aloft observations
-let climbProfile = ClimbProfileGenerator.generate(
-    windsAloft: observations,
-    weightLb: 6000,
-    aircraft: .sf50(.g2Plus),
-    seaLevelPressureInHg: 29.92,
-    useRegressionModel: true
+// Stage 1: Build a climb profile from winds aloft
+let climbProfile = PerformanceCalculator(.g2Plus, useRegressionModel: true).climbProfile(
+    weight: .init(value: 6000, unit: .pounds),
+    through: ClimbLevel.column(
+        for: windsAloft,
+        conditions: conditions,
+        fieldElevation: runway.elevation
+    )
 )
 
 // Stage 2: Project the departure procedure onto a geographic path
 let pathGenerator = ProcedurePathGenerator(
     climbProfile: climbProfile,
-    schedule: .init(segments: [.init(profile: .enrouteObstacle(antiIce: false))]),
+    plan: .init(segments: [.init(schedule: .enrouteObstacle(antiIce: false))]),
     magneticVariation: magneticVariation
 )
 guard let path = pathGenerator.departurePath(
@@ -108,7 +109,7 @@ for point in terrainPath.points {
 
 ## See Also
 
-- ``ClimbProfileGenerator``
+- ``PerformanceCalculator``
 - ``ClimbProfile``
 - ``ProcedurePathGenerator``
 - ``ProcedurePath``

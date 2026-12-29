@@ -1,4 +1,5 @@
 import Foundation
+import MeasurementKit
 import PDFKit
 import SF50_Shared
 import Testing
@@ -12,17 +13,19 @@ struct `Takeoff Report` {
   private static let scenarioBehindAccordion = "Hot Day"
   private static let pavementLength = Measurement(value: 5000, unit: UnitLength.feet)
 
-  /// A sea-level airport flown at mid weight on a standard day, with a paved runway of
-  /// ``pavementLength`` for each name given, declaring the takeoff distance given.
+  /// A sea-level airport flown at mid weight on a standard day, with a runway of ``pavementLength``
+  /// for each name given, declaring the takeoff distance given.
   private static func performanceInput(
     runwayNames: [String] = ["36"],
     takeoffRun: Measurement<UnitLength>? = nil,
     takeoffDistance: Measurement<UnitLength>? = nil,
+    surface: SurfaceType = .paved,
     obstacle: (height: Measurement<UnitLength>, distance: Measurement<UnitLength>)? = nil,
     useRegressionModel: Bool = false,
     windDirection: Measurement<UnitAngle> = .init(value: 360, unit: .degrees),
     windSpeed: Measurement<UnitSpeed> = .init(value: 10, unit: .knots),
-    temperature: Measurement<UnitTemperature> = .init(value: 15, unit: .celsius)
+    temperature: Measurement<UnitTemperature> = .init(value: 15, unit: .celsius),
+    seaLevelPressure: Measurement<UnitPressure> = .init(value: 29.92, unit: .inchesOfMercury)
   ) -> PerformanceInput {
     let airport = Airport(
       recordID: "TEST",
@@ -47,7 +50,7 @@ struct `Takeoff Report` {
         takeoffRun: takeoffRun,
         takeoffDistance: takeoffDistance,
         landingDistance: nil,
-        surfaceType: .paved,
+        surfaceType: surface,
         airport: airport
       )
     }
@@ -64,13 +67,12 @@ struct `Takeoff Report` {
         windDirection: windDirection,
         windSpeed: windSpeed,
         temperature: temperature,
-        seaLevelPressure: .init(value: 29.92, unit: .inchesOfMercury)
+        seaLevelPressure: seaLevelPressure
       ),
       weight: .init(value: 5500, unit: .pounds),
       flapSetting: .flaps50,
-      safetyFactor: 1.0,
       useRegressionModel: useRegressionModel,
-      aircraft: .sf50(.g1),
+      aircraft: .g1,
       emptyWeight: .init(value: 3550, unit: .pounds),
       date: .now
     )
@@ -78,8 +80,8 @@ struct `Takeoff Report` {
 
   /// Four runways and a second scenario, so the report is long enough to paginate and has a
   /// scenario that only the print stylesheet reveals.
-  private static func multiRunwayReport() throws -> Report {
-    try generateTakeoffReport(
+  private static func multiRunwayReport() -> Report {
+    generateTakeoffReport(
       input: performanceInput(runwayNames: ["36", "18", "09", "27"]),
       scenarios: [
         PerformanceScenario(name: "Forecast Conditions"),
@@ -91,10 +93,10 @@ struct `Takeoff Report` {
     )
   }
 
-  private static func analysis(of input: PerformanceInput) throws
+  private static func analysis(of input: PerformanceInput)
     -> ReportOutput<TakeoffPerformanceScenario>
   {
-    try TakeoffReportData(
+    TakeoffReportData(
       input: input,
       scenarios: [PerformanceScenario(name: "Forecast Conditions")]
     ).generate()
@@ -124,7 +126,7 @@ struct `Takeoff Report` {
   @Test
   func `renders a takeoff report naming its airport and scenario`() throws {
     let input = Self.performanceInput()
-    let report = try generateTakeoffReport(
+    let report = generateTakeoffReport(
       input: input,
       scenarios: [PerformanceScenario(name: "Forecast Conditions")]
     )
@@ -147,7 +149,7 @@ struct `Takeoff Report` {
   /// upper case, 7-bit ASCII, and a row for every runway under every scenario.
   @Test
   func `reports every runway and scenario as fixed-width text`() throws {
-    let text = try Self.multiRunwayReport().textReport,
+    let text = Self.multiRunwayReport().textReport,
       lines = text.split(separator: "\n", omittingEmptySubsequences: false),
       isASCII = text.allSatisfy(\.isASCII),
       isUpperCased = text == text.uppercased(),
@@ -211,6 +213,22 @@ struct `Takeoff Report` {
     #expect(overPavement != .field, "The same runway without a clearway is not field-limited")
   }
 
+  /// The AFM gives no ground run for turf, so the total distance has to fit the takeoff run
+  /// available in its place.
+  @Test
+  func `passes a turf runway only where the total distance fits the takeoff run`() throws {
+    func isValid(takeoffRun: Measurement<UnitLength>?) throws -> Bool {
+      let input = Self.performanceInput(takeoffRun: takeoffRun, surface: .turf),
+        scenario = try #require(Self.analysis(of: input).scenarios.first)
+      return try #require(scenario.runways[input.runway]).isValid
+    }
+
+    let onFullLength = try isValid(takeoffRun: nil),
+      onShortRun = try isValid(takeoffRun: .init(value: 2000, unit: .feet))
+    #expect(onFullLength)
+    #expect(!onShortRun)
+  }
+
   /// The maximum-weight search has to reach the same verdict whichever model computed the figures.
   /// The regression model reports every figure with an uncertainty band, and a search that reads
   /// only bare values sees nothing to test the obstacle against — so it publishes a weight that
@@ -252,7 +270,7 @@ struct `Takeoff Report` {
         windSpeed: .init(value: 15, unit: .knots)
       ),
       info = try #require(Self.analysis(of: input).runwayInfo[input.runway]),
-      report = try generateTakeoffReport(
+      report = generateTakeoffReport(
         input: input,
         scenarios: [PerformanceScenario(name: "Forecast Conditions")]
       )
@@ -269,7 +287,7 @@ struct `Takeoff Report` {
   func `marks a maximum weight that rests on conditions colder than the tables cover`() throws {
     let input = Self.performanceInput(temperature: .init(value: -30, unit: .celsius)),
       info = try #require(Self.analysis(of: input).runwayInfo[input.runway]),
-      report = try generateTakeoffReport(
+      report = generateTakeoffReport(
         input: input,
         scenarios: [PerformanceScenario(name: "Forecast Conditions")]
       )
@@ -279,12 +297,23 @@ struct `Takeoff Report` {
     #expect(report.html.contains("offscale"))
   }
 
+  /// The AFM has its sea-level figures used below a pressure altitude of sea level, so they are its
+  /// answer there.
+  @Test
+  func `gives a low airport's figures plainly on a day of high pressure`() throws {
+    let input = Self.performanceInput(seaLevelPressure: .init(value: 30.4, unit: .inchesOfMercury)),
+      info = try #require(Self.analysis(of: input).runwayInfo[input.runway])
+
+    #expect(!info.limitIsOffscale)
+    #expect(try Self.takeoffMargin(of: input) > .zero)
+  }
+
   /// A shared file should identify the operation it describes rather than be one of many
   /// identically named ones.
   @MainActor
   @Test
   func `names the PDF after its airport, runway, and time`() throws {
-    let report = try Self.multiRunwayReport(),
+    let report = Self.multiRunwayReport(),
       data = try ReportPDF.render(html: report.html, documentTitle: report.documentTitle),
       document = try #require(PDFDocument(data: data)),
       recordedTitle = document.documentAttributes?[PDFDocumentAttribute.titleAttribute] as? String

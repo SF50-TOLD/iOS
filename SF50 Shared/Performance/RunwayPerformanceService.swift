@@ -16,7 +16,6 @@ import SwiftData
 /// same settings the app itself reads, so a number here matches the number on screen.
 @MainActor
 public final class RunwayPerformanceService {
-  private let calculationService = DefaultPerformanceCalculationService.shared
   private let modelContext: ModelContext
 
   /// Creates a service reading the shared app-group store.
@@ -119,57 +118,22 @@ extension RunwayPerformanceService {
     flapSetting: FlapSetting
   ) -> [String: RunwayPerformance] {
     let
-      configuration = Configuration(
-        weight: weight(for: operation),
-        flapSetting: operation == .takeoff ? .flaps50 : flapSetting.performanceFlapSetting
-      ),
-      calculator = PerformanceCalculator(settings: Defaults.Keys.performanceSettings)
+      configuration = Configuration(weight: weight(for: operation), flapSetting: flapSetting),
+      calculator = Defaults.Keys.performanceCalculator,
+      notams = NOTAMStore(context: modelContext).notams(at: airport)
 
-    let notams = NOTAMStore(context: modelContext).notams(at: airport)
     return airport.runways.reduce(into: [:]) { results, runway in
-      let input = RunwayInput(from: runway, airport: airport, notam: notams[runway.name])
-      results[runway.name] = performance(
-        on: input,
+      let request = RunwayRequest(
+        operation,
+        on: RunwayInput(from: runway, airport: airport, notam: notams[runway.name]),
         conditions: conditions,
-        configuration: configuration,
-        operation: operation,
-        calculator: calculator
+        configuration: configuration
       )
-    }
-  }
-
-  private func performance(
-    on runway: RunwayInput,
-    conditions: Conditions,
-    configuration: Configuration,
-    operation: Operation,
-    calculator: PerformanceCalculator
-  ) -> RunwayPerformance {
-    do {
-      let model = try calculator.model(
-        conditions: conditions,
-        configuration: configuration,
-        runway: runway
-      )
-      switch operation {
-        case .takeoff:
-          let report = try calculationService.calculateTakeoff(
-            for: model,
-            safetyFactor: calculator.settings.safetyFactorDry
-          )
-          return .init(takeoff: report.results)
-        case .landing:
-          let report = try calculationService.calculateLanding(
-            for: model,
-            safetyFactor: calculator.settings.landingSafetyFactor(
-              for: runway.notam?.contamination
-            ),
-            VREFAdditiveKts: calculator.settings.VREFAdditiveKts
-          )
-          return .init(landing: report.results)
-      }
-    } catch {
-      return .init(invalidFor: operation.performanceOperation)
+      results[runway.name] =
+        switch operation {
+          case .takeoff: .init(calculator.takeoff(request))
+          case .landing: .init(calculator.landing(request))
+        }
     }
   }
 

@@ -70,12 +70,8 @@ struct LandingReportButton: View {
           useRegressionModel = Defaults[.useRegressionModel],
           aircraft = Defaults.Keys.aircraft,
           emptyWeight = Defaults[.emptyWeight],
-          VREFAdditiveKts = Defaults[.VREFAdditive].converted(to: .knots).value,
+          policies = Defaults.Keys.performancePolicies,
           date = weather.time
-
-        let safetyFactor = Defaults.Keys.performanceSettings.landingSafetyFactor(
-          for: runwaySnapshot.notam?.contamination
-        )
 
         // Now run the report generation in the background
         let input = PerformanceInput(
@@ -84,14 +80,13 @@ struct LandingReportButton: View {
           conditions: conditions,
           weight: weight,
           flapSetting: flapSetting,
-          safetyFactor: safetyFactor,
+          policies: policies,
           useRegressionModel: useRegressionModel,
           aircraft: aircraft,
           emptyWeight: emptyWeight,
-          VREFAdditiveKts: VREFAdditiveKts,
           date: date
         )
-        let generatedReport = try generateLandingReport(input: input, scenarios: scenarios)
+        let generatedReport = generateLandingReport(input: input, scenarios: scenarios)
 
         await MainActor.run {
           presentation.report = IdentifiableReport(report: generatedReport)

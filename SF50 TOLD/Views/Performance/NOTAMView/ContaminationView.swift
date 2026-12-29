@@ -115,7 +115,7 @@ struct ContaminationView: View {
           }
         }
 
-        RwyCCWarningView()
+        RwyCCWarningView(rwyCC: rwyCC)
       }
     }
     .onAppear { show(contamination) }

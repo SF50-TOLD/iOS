@@ -26,17 +26,12 @@ struct RunwayRow: View {
   @Default(.speedUnit)
   private var speedUnit
 
-  private var limitations: AircraftLimitations {
-    aircraft.limitations
+  private var tailwindLimit: Measurement<UnitSpeed> {
+    aircraft.limitations.maxTailwind(for: operation)
   }
 
   private var crosswindLimit: Measurement<UnitSpeed>? {
-    guard let flapSetting else { return nil }
-    return switch flapSetting {
-      case .flapsUp, .flapsUpIce: nil
-      case .flaps50, .flaps50Ice, .flaps100:
-        limitations.maxCrosswind(for: flapSetting.performanceFlapSetting)
-    }
+    flapSetting.flatMap(aircraft.limitations.demonstratedCrosswind(for:))
   }
 
   var body: some View {
@@ -53,7 +48,7 @@ struct RunwayRow: View {
         runway: runway,
         conditions: conditions,
         crosswindLimit: crosswindLimit,
-        tailwindLimit: limitations.maxTailwind
+        tailwindLimit: tailwindLimit
       )
     }
     .contentShape(Rectangle())
@@ -190,7 +185,6 @@ extension RunwayRow {
 extension RunwayRow {
   /// The limit exceedance the row otherwise signals with red text alone.
   fileprivate var tailwindContent: Text? {
-    let tailwindLimit = limitations.maxTailwind
     guard runway.headwind(conditions: conditions) < -tailwindLimit else { return nil }
     return exceeds(tailwindLimit)
   }

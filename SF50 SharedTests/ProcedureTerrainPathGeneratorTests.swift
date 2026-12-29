@@ -232,7 +232,7 @@ struct ProcedureTerrainPathGeneratorTests {
     ]
     return ProcedurePathGenerator(
       climbProfile: climbProfile,
-      schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+      plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
       magneticVariation: magneticVariation
     ).departurePath(
       from: fixes,

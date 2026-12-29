@@ -3,7 +3,6 @@ import Defaults
 import MeasurementKit
 import MeasurementKitUI
 import SF50_Shared
-import Sentry
 import SwiftData
 import SwiftUI
 
@@ -38,7 +37,8 @@ struct GoAroundProfileView: View {
 
   @State private var terrainPath: ProcedureTerrainPath?
   @State private var climbProfile: ClimbProfile?
-  @State private var finalSegmentProfile: ClimbProfile.ProfileType?
+  @State private var finalSegmentSchedule: ClimbSchedule?
+  @State private var isExtrapolated = false
   @State private var isComputing = false
   @State private var pathFailure: PathFailure?
   @State private var terrainRevision = 0
@@ -55,7 +55,8 @@ struct GoAroundProfileView: View {
       TerrainProfileSection(
         terrainPath: terrainPath,
         climbProfile: climbProfile,
-        finalSegmentProfile: finalSegmentProfile,
+        finalSegmentSchedule: finalSegmentSchedule,
+        isExtrapolated: isExtrapolated,
         hasWindsAloft: windsAloft != nil,
         fieldElevation: performance.airport?.elevation ?? .zero,
         time: weather.time,
@@ -187,46 +188,30 @@ struct GoAroundProfileView: View {
     isComputing = true
     defer { isComputing = false }
 
-    let windsAloftObs = ClimbProfileGenerator.windsAloftObservations(
-      for: windsAloft,
-      conditions: performance.conditions,
-      fieldElevation: airport.elevation
-    )
     let fieldElevation = airport.elevation,
       fieldElevationFt = fieldElevation.converted(to: .feet).value
 
-    let slpInHg =
-      performance.conditions.seaLevelPressure?
-      .converted(to: .inchesOfMercury).value
-      ?? standardSeaLevelPressure.converted(to: .inchesOfMercury).value
-
-    let climbProfile: ClimbProfile
-    do {
-      climbProfile = try ClimbProfileGenerator.generate(
-        windsAloft: windsAloftObs,
-        weightLb: performance.weight.converted(to: .pounds).value,
-        aircraft: aircraft,
-        seaLevelPressureInHg: slpInHg,
-        useRegressionModel: useRegressionModel
+    let climbProfile = PerformanceCalculator(aircraft, useRegressionModel: useRegressionModel)
+      .climbProfile(
+        weight: performance.weight,
+        through: ClimbLevel.column(
+          for: windsAloft,
+          conditions: performance.conditions,
+          fieldElevation: fieldElevation
+        )
       )
-    } catch {
-      SentrySDK.capture(error: error)
-      terrainPath = nil
-      self.climbProfile = nil
-      return
-    }
     self.climbProfile = climbProfile
 
-    // Fixed schedule for go-around: TO 2min → Enroute Obstacle
-    let schedule = ProcedurePathGenerator.ClimbSchedule(segments: [
-      .init(profile: .takeoff, upperBound: .time(.init(value: 2, unit: .minutes))),
-      .init(profile: .enrouteObstacle(antiIce: false))
+    // Fixed plan for go-around: TO 2min → Enroute Obstacle
+    let plan = ProcedurePathGenerator.ClimbPlan(segments: [
+      .init(schedule: .takeoff, upperBound: .time(.init(value: 2, unit: .minutes))),
+      .init(schedule: .enrouteObstacle(antiIce: false))
     ])
-    finalSegmentProfile = schedule.segments.last?.profile
+    finalSegmentSchedule = plan.segments.last?.schedule
 
     let pathGenerator = ProcedurePathGenerator(
       climbProfile: climbProfile,
-      schedule: schedule,
+      plan: plan,
       magneticVariation: airport.variation
     )
 
@@ -257,17 +242,16 @@ struct GoAroundProfileView: View {
       terrainPath = nil
       // A missed approach climbs to its own ceiling, which may lie above every level of the
       // profile; past the top level the profile reads as that level, so the scan stops there.
-      let vectorTargetAltitudeFt = (fieldElevation + Self.vectorTargetAltitudeAFE)
-        .converted(to: .feet).value
-      let highestAltitudeFt =
+      let vectorTargetAltitude = fieldElevation + Self.vectorTargetAltitudeAFE
+      let highestAltitude =
         goAroundType == .publishedMissed
-        ? climbProfile.dataPoints.last?.altitudeFt ?? vectorTargetAltitudeFt
-        : vectorTargetAltitudeFt
+        ? climbProfile.levels.last?.altitude ?? vectorTargetAltitude
+        : vectorTargetAltitude
       pathFailure = .init(
         climbProfile: climbProfile,
-        schedule: schedule,
-        fromAltitudeFt: fieldElevationFt,
-        toAltitudeFt: highestAltitudeFt
+        plan: plan,
+        from: fieldElevation,
+        to: highestAltitude
       )
       return
     }
@@ -281,6 +265,7 @@ struct GoAroundProfileView: View {
 
     guard !Task.isCancelled else { return }
     terrainPath = result
+    isExtrapolated = pathGenerator.isExtrapolated(procedurePath)
     pathFailure = nil
   }
 
@@ -303,7 +288,7 @@ struct GoAroundProfileView: View {
     /// Entered weather is carried up the synthesized column and downloaded weather is not, so the
     /// same reading gives a different climb depending on who said it.
     let conditionsSource: Conditions.Source
-    let aircraft: Aircraft
+    let aircraft: SF50Variant
     let useRegressionModel: Bool
     let goAroundType: GoAroundType
     let approachID: String?

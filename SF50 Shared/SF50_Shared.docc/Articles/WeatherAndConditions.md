@@ -89,8 +89,8 @@ is deliberately asymmetric:
   and a chart drawn from the same profile shows those carried-down winds rather than an empty band.
 - **Upwards, the surface wind is never carried aloft.** Surface wind describes the first few hundred
   feet and nothing above it. Where no forecast covers the flight,
-  ``ClimbProfileGenerator/windsAloftObservations(for:conditions:fieldElevation:)`` synthesizes a
-  calm column instead of extending the METAR's wind upwards.
+  ``ClimbLevel/column(for:conditions:fieldElevation:)`` synthesizes a calm
+  column instead of extending the METAR's wind upwards.
 
 The division of labour follows from that: surface winds decide takeoff and landing distance, winds
 aloft decide climb performance, and the two are never interpolated into one another.

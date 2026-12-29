@@ -20,7 +20,7 @@
 
 ### Preferences
 
-- ``safetyFactor``
+- ``policies``
 - ``useRegressionModel``
 - ``aircraft``
 

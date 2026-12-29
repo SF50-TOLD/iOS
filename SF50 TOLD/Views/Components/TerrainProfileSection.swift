@@ -17,12 +17,15 @@ struct TerrainProfileSection: View {
   let climbProfile: ClimbProfile?
 
   /// The climb chart the path finishes its climb on, whose uncovered altitudes are marked.
-  let finalSegmentProfile: ClimbProfile.ProfileType?
+  let finalSegmentSchedule: ClimbSchedule?
+
+  /// Whether the regression model climbed part of the path on figures beyond the climb charts.
+  let isExtrapolated: Bool
 
   /// Whether a winds aloft forecast covers this flight.
   ///
   /// Taken from the forecast itself rather than inferred from the profile's winds: without one
-  /// `ClimbProfileGenerator` synthesizes a calm column, and a chart full of calm circles would
+  /// `ClimbLevel.column` synthesizes a calm one, and a chart full of calm circles would
   /// read as a report of still air rather than as the absence of a report.
   let hasWindsAloft: Bool
 
@@ -75,7 +78,7 @@ struct TerrainProfileSection: View {
           fieldElevation: fieldElevation,
           atmosphere: atmosphere,
           climbProfile: climbProfile,
-          finalSegmentProfile: finalSegmentProfile,
+          finalSegmentSchedule: finalSegmentSchedule,
           weatherLayer: $weatherLayer,
           showsWindBarbs: $showsWindBarbs,
           fieldLayersAvailable: fieldLayersAvailable,
@@ -106,7 +109,8 @@ struct TerrainProfileSection: View {
         temperatureRange: temperatureRange,
         showsFreezingLevel: showsFreezingLevel,
         showsOutsideCharts: showsOutsideCharts,
-        substitutedWeight: substitutedWeight
+        substitutedWeight: substitutedWeight,
+        isExtrapolated: isExtrapolated
       )
     }
     .task(id: weatherRequest) { await loadAtmosphere() }
@@ -129,14 +133,14 @@ struct TerrainProfileSection: View {
       of: terrainPath,
       fieldElevation: fieldElevation,
       climbProfile: climbProfile,
-      finalSegmentProfile: finalSegmentProfile
+      finalSegmentSchedule: finalSegmentSchedule
     ).isEmpty
   }
 
   /// The charted weight whose climb figures the path was flown on in place of a lighter aircraft's.
   private var substitutedWeight: Measurement<UnitMass>? {
-    guard let climbProfile, let finalSegmentProfile else { return nil }
-    return climbProfile.substitutedWeight(for: finalSegmentProfile)
+    guard let climbProfile, let finalSegmentSchedule else { return nil }
+    return climbProfile.substitutedWeight(for: finalSegmentSchedule)
   }
 
   private var temperatureRange: ClosedRange<Measurement<UnitTemperature>>? {
@@ -188,7 +192,8 @@ struct TerrainProfileSection: View {
   init(
     terrainPath: ProcedureTerrainPath?,
     climbProfile: ClimbProfile?,
-    finalSegmentProfile: ClimbProfile.ProfileType?,
+    finalSegmentSchedule: ClimbSchedule?,
+    isExtrapolated: Bool,
     hasWindsAloft: Bool,
     fieldElevation: Measurement<UnitLength>,
     time: Date,
@@ -200,7 +205,8 @@ struct TerrainProfileSection: View {
   ) {
     self.terrainPath = terrainPath
     self.climbProfile = climbProfile
-    self.finalSegmentProfile = finalSegmentProfile
+    self.finalSegmentSchedule = finalSegmentSchedule
+    self.isExtrapolated = isExtrapolated
     self.hasWindsAloft = hasWindsAloft
     self.fieldElevation = fieldElevation
     self.time = time
@@ -218,7 +224,7 @@ struct TerrainProfileSection: View {
       of: terrainPath,
       fieldElevation: fieldElevation,
       climbProfile: climbProfile,
-      finalSegmentProfile: finalSegmentProfile
+      finalSegmentSchedule: finalSegmentSchedule
     )
   }
 
@@ -303,7 +309,7 @@ private struct ProfileChart: View {
   let fieldElevation: Measurement<UnitLength>
   let atmosphere: PathAtmosphere?
   let climbProfile: ClimbProfile?
-  let finalSegmentProfile: ClimbProfile.ProfileType?
+  let finalSegmentSchedule: ClimbSchedule?
 
   @Binding var weatherLayer: WeatherProfileLayer
   @Binding var showsWindBarbs: Bool
@@ -318,7 +324,7 @@ private struct ProfileChart: View {
       fieldElevation: fieldElevation,
       atmosphere: atmosphere,
       climbProfile: climbProfile,
-      finalSegmentProfile: finalSegmentProfile,
+      finalSegmentSchedule: finalSegmentSchedule,
       weatherLayer: weatherLayer,
       showsWindBarbs: showsWindBarbs
     )
@@ -358,6 +364,7 @@ private struct ProfileFooter: View {
   let showsFreezingLevel: Bool
   let showsOutsideCharts: Bool
   let substitutedWeight: Measurement<UnitMass>?
+  let isExtrapolated: Bool
 
   private var atmosphere: PathAtmosphere? { atmosphereState.atmosphere }
 
@@ -375,6 +382,11 @@ private struct ProfileFooter: View {
         Text(
           "Plotted with climb figures for \(substitutedWeight.asWeight, format: .weight), the lightest weight in the AFM’s climb charts.",
           comment: "The weight is the lightest the climb charts cover, e.g. “4,500 lb”."
+        )
+      }
+      if hasPath && isExtrapolated {
+        Text(
+          "Part of this climb is outside the AFM’s climb charts. It is plotted with estimates from the regression model."
         )
       }
       if hasPath && !hasWindsAloft {
@@ -415,7 +427,8 @@ private struct SectionPreview: View {
       TerrainProfileSection(
         terrainPath: pathFailure == nil ? terrainPath : nil,
         climbProfile: climbProfile,
-        finalSegmentProfile: .enrouteObstacle(antiIce: false),
+        finalSegmentSchedule: .enrouteObstacle(antiIce: false),
+        isExtrapolated: false,
         hasWindsAloft: hasWindsAloft,
         fieldElevation: .zero,
         time: .now,

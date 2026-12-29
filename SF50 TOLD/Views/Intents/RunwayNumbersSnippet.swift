@@ -23,7 +23,7 @@ struct RunwayNumbersSnippet: View {
   private var speedUnit
 
   private var availableDistance: Measurement<UnitLength> {
-    runway.availableDistance(for: operation.performanceOperation)
+    runway.lengthToFit(performance, for: operation)
   }
 
   /// The ground run has to fit the run available, which is a shorter figure than the distance

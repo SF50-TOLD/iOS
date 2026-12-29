@@ -100,7 +100,7 @@ struct ProfilePipelineIntegrationTests {
 
     let pathGenerator = ProcedurePathGenerator(
       climbProfile: climbProfile,
-      schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+      plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
       magneticVariation: magneticVariation
     )
     let departurePath = try #require(
@@ -142,12 +142,12 @@ struct ProfilePipelineIntegrationTests {
 
     let pathGenerator = ProcedurePathGenerator(
       climbProfile: climbProfile,
-      schedule: .init(segments: [
+      plan: .init(segments: [
         .init(
-          profile: .takeoff,
+          schedule: .takeoff,
           upperBound: .time(.init(value: 2, unit: .minutes))
         ),
-        .init(profile: .enrouteObstacle(antiIce: false))
+        .init(schedule: .enrouteObstacle(antiIce: false))
       ]),
       magneticVariation: magneticVariation
     )
@@ -184,7 +184,7 @@ struct ProfilePipelineIntegrationTests {
 
     let pathGenerator = ProcedurePathGenerator(
       climbProfile: climbProfile,
-      schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+      plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
       magneticVariation: magneticVariation
     )
     let headingPath = try #require(
@@ -216,7 +216,7 @@ struct ProfilePipelineIntegrationTests {
 
     let pathGenerator = ProcedurePathGenerator(
       climbProfile: climbProfile,
-      schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+      plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
       magneticVariation: magneticVariation
     )
     let departurePath = try #require(
@@ -244,7 +244,7 @@ struct ProfilePipelineIntegrationTests {
 
     let pathGenerator = ProcedurePathGenerator(
       climbProfile: climbProfile,
-      schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+      plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
       magneticVariation: magneticVariation
     )
     let departurePath = try #require(

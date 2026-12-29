@@ -62,7 +62,10 @@ extension Defaults.Keys {
     default: 1.0,
     suite: groupDefaults
   )
-  /// The safety factor for a landing on standing water, slush or snow.
+  /// The safety factor for a runway covered in standing water, slush or snow, and for a takeoff
+  /// from any runway that isn't dry.
+  ///
+  /// ``performancePolicies`` applies the dry factor instead where that is the larger.
   public static let safetyFactorContaminated = Key<Double>(
     "SF50/3/safetyFactorWet",
     default: 1.0,
@@ -83,16 +86,14 @@ extension Defaults.Keys {
     suite: groupDefaults
   )
 
-  /// Constructs the full `Aircraft` from stored settings.
+  /// The airplane the stored settings describe.
   ///
-  /// This combines `sf50Generation` and `updatedThrustSchedule` into a single
-  /// `Aircraft` value. For a G2, the thrust schedule state is embedded in the variant.
-  public static var aircraft: Aircraft {
-    .sf50(
-      .init(
-        generation: Defaults[.sf50Generation],
-        updatedThrustSchedule: Defaults[.updatedThrustSchedule]
-      )
+  /// This combines `sf50Generation` and `updatedThrustSchedule` into a single value. For a G2, the
+  /// thrust schedule state is embedded in the variant.
+  public static var aircraft: SF50Variant {
+    .init(
+      generation: Defaults[.sf50Generation],
+      updatedThrustSchedule: Defaults[.updatedThrustSchedule]
     )
   }
 
@@ -510,14 +511,26 @@ public func findAirportAndRunway(airportID: String?, runwayID: String?, in conte
 // MARK: - Performance Settings
 
 extension Defaults.Keys {
-  /// The engine settings the pilot has chosen, as the performance models take them.
-  public static var performanceSettings: PerformanceSettings {
+  /// What the pilot adds to the manual's figures.
+  ///
+  /// A contaminated runway never takes less of a margin than a dry one, whatever the settings say.
+  public static var performancePolicies: PerformancePolicies {
     .init(
-      aircraft: aircraft,
-      modelKind: Defaults[.useRegressionModel] ? .regression : .tabular,
       safetyFactorDry: Defaults[.safetyFactorDry],
-      safetyFactorContaminated: Defaults[.safetyFactorContaminated],
+      safetyFactorContaminated: max(
+        Defaults[.safetyFactorDry],
+        Defaults[.safetyFactorContaminated]
+      ),
       VREFAdditive: Defaults[.VREFAdditive]
+    )
+  }
+
+  /// A calculator for the airplane, performance model and policies the pilot has chosen.
+  public static var performanceCalculator: PerformanceCalculator {
+    .init(
+      aircraft,
+      policies: performancePolicies,
+      useRegressionModel: Defaults[.useRegressionModel]
     )
   }
 }

@@ -30,57 +30,71 @@ class TakeoffReportData: BaseReportData<TakeoffRunwayPerformance, TakeoffPerform
     for runway: RunwayInput,
     conditions: Conditions,
     config: Configuration
-  ) throws -> TakeoffRunwayPerformance {
-    let perfModel = try calculator.model(
-      conditions: conditions,
-      configuration: config,
-      runway: runway
-    )
-    let report = try performance.calculateTakeoff(
-      for: perfModel,
-      safetyFactor: input.safetyFactor
+  ) -> TakeoffRunwayPerformance {
+    let report = calculator.takeoff(
+      .init(.takeoff, on: runway, conditions: conditions, configuration: config)
     )
 
     let availableRun = runway.availableTakeoffRun,
       availableDistance = runway.availableTakeoffDistance
-    let groundRun = report.results.takeoffRun.map { value, uncertainty in
+    let groundRun = report.results.takeoffRun.reading.map { value, uncertainty in
       (
         PerformanceDistance(distance: value, availableDistance: availableRun),
         uncertainty.map { PerformanceDistance(distance: $0, availableDistance: availableRun) }
       )
     }
-    let totalDistance = report.results.takeoffDistance.map { value, uncertainty in
+    let totalDistance = report.results.takeoffDistance.reading.map { value, uncertainty in
       (
         PerformanceDistance(distance: value, availableDistance: availableDistance),
         uncertainty.map { PerformanceDistance(distance: $0, availableDistance: availableDistance) }
       )
     }
-    let climbRate = report.results.takeoffClimbGradient
+    let climbRate = report.results.takeoffClimbGradient.reading
 
-    let isValid = hasMargin(groundRun) && hasMargin(totalDistance)
+    let isValid = hasMargin(totalDistance) && runFits(report.results, availableRun)
 
     return TakeoffRunwayPerformance(
       groundRun: groundRun,
       totalDistance: totalDistance,
       climbRate: climbRate,
-      isValid: isValid
+      isValid: isValid,
+      notes: report.shownNotes.filter(\.accompaniesFigures)
     )
   }
 
-  override func determineMaxWeight(runway: RunwayInput) throws -> LimitSearchResult<UnitMass> {
-    try calculator.maxTakeoffWeight(
-      conditions: input.conditions,
-      runway: runway,
-      minimumWeight: input.emptyWeight,
-      safetyFactor: input.safetyFactor
+  override func determineMaxWeight(runway: RunwayInput) -> LimitSearchResult<UnitMass> {
+    calculator.maxTakeoffWeight(
+      .init(
+        .takeoff,
+        on: runway,
+        conditions: input.conditions,
+        configuration: input.configuration
+      ),
+      minimumWeight: input.emptyWeight
     )
+  }
+
+  override func lengthsAreOffscale(runway: RunwayInput, config: Configuration) -> Bool {
+    let results = calculator.takeoff(
+      .init(.takeoff, on: runway, conditions: input.conditions, configuration: config)
+    ).results
+    return results.takeoffRun.isOffscale || results.takeoffDistance.isOffscale
   }
 
   // MARK: - Runway Fit
 
+  /// Whether the ground run fits the run available.
+  ///
+  /// The total distance stands in for a ground run the AFM doesn't give, because it is never shorter.
+  private func runFits(_ results: TakeoffResults, _ availableRun: Measurement<UnitLength>) -> Bool {
+    let longest =
+      results.takeoffRun.reading.nominalOrClamped
+      ?? results.takeoffDistance.reading.nominalOrClamped
+    return longest.map { $0 <= availableRun } ?? false
+  }
+
   /// Whether a calculated distance is known and leaves the runway it was measured against.
   private func hasMargin(_ distance: Value<PerformanceDistance>) -> Bool {
-    guard let distance = distance.nominal else { return false }
-    return distance.margin >= .zero
+    distance.nominalOrClamped.map { $0.margin >= .zero } ?? false
   }
 }

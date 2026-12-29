@@ -29,11 +29,11 @@ public struct ProcedurePathGenerator {
 
   public init(
     climbProfile: ClimbProfile,
-    schedule: ClimbSchedule,
+    plan: ClimbPlan,
     magneticVariation: Measurement<UnitAngle>
   ) {
     self.climbProfile = climbProfile
-    self.segments = ClimbSegments(schedule: schedule)
+    self.segments = ClimbSegments(plan: plan)
     self.variation = magneticVariation
   }
 
@@ -136,6 +136,21 @@ public struct ProcedurePathGenerator {
   }
 
   // MARK: - Public API
+
+  /// Whether part of a path this generator made was climbed on gradients an equation gives beyond
+  /// the AFM's charts.
+  public func isExtrapolated(_ path: ProcedurePath) -> Bool {
+    path.points.contains { point in
+      let schedule = segments.usableSchedules(
+        in: climbProfile,
+        elapsedSeconds: point.elapsedTimeSeconds,
+        altitudeFt: point.altitudeFt
+      )
+      .first { climbProfile.gradientFtPerNM(at: point.altitudeFt, schedule: $0) != nil }
+      return schedule.map { climbProfile.isExtrapolated(atFt: point.altitudeFt, schedule: $0) }
+        ?? false
+    }
+  }
 
   /// Generates a path for a departure procedure.
   /// Returns nil if any leg cannot be resolved to a geographic path. Where the climb charts run
@@ -467,19 +482,19 @@ public struct ProcedurePathGenerator {
     case altitude(Measurement<UnitLength>)
   }
 
-  /// A single segment in a climb schedule.
+  /// A single segment in a climb plan.
   public struct ClimbSegment: Sendable {
-    public let profile: ClimbProfile.ProfileType
+    public let schedule: ClimbSchedule
     public let upperBound: SegmentBound?  // nil = final segment (runs to end)
 
-    public init(profile: ClimbProfile.ProfileType, upperBound: SegmentBound? = nil) {
-      self.profile = profile
+    public init(schedule: ClimbSchedule, upperBound: SegmentBound? = nil) {
+      self.schedule = schedule
       self.upperBound = upperBound
     }
   }
 
-  /// Climb schedule configuration for path generation.
-  public struct ClimbSchedule: Sendable {
+  /// The climb schedules a path is flown on, in order.
+  public struct ClimbPlan: Sendable {
     public let segments: [ClimbSegment]
 
     public init(segments: [ClimbSegment]) {
@@ -545,39 +560,56 @@ public struct ProcedurePathGenerator {
 
   /// Pre-processed climb segments with resolved bounds for efficient per-step lookup.
   struct ClimbSegments {
-    let segments: [(profile: ClimbProfile.ProfileType, altFt: Double?, timeSec: Double?)]
+    let segments: [(schedule: ClimbSchedule, altFt: Double?, timeSec: Double?)]
 
-    init(schedule: ClimbSchedule) {
-      self.segments = schedule.segments.map { segment in
+    init(plan: ClimbPlan) {
+      self.segments = plan.segments.map { segment in
         switch segment.upperBound {
           case .time(let t):
-            return (segment.profile, nil, t.converted(to: .seconds).value)
+            return (segment.schedule, nil, t.converted(to: .seconds).value)
           case .altitude(let a):
-            return (segment.profile, a.converted(to: .feet).value, nil)
+            return (segment.schedule, a.converted(to: .feet).value, nil)
           case nil:
-            return (segment.profile, nil, nil)
+            return (segment.schedule, nil, nil)
         }
       }
     }
 
-    /// Returns the active profile for the current elapsed time and altitude.
+    /// Returns the active schedule for the current elapsed time and altitude.
     /// Each segment is active until its bound is exceeded, then the next takes over.
-    func activeProfile(elapsedSeconds: Double, altitudeFt: Double) -> ClimbProfile.ProfileType {
+    func activeSchedule(elapsedSeconds: Double, altitudeFt: Double) -> ClimbSchedule {
       for segment in segments {
         if let altFt = segment.altFt, altitudeFt >= altFt { continue }
         if let timeSec = segment.timeSec, elapsedSeconds >= timeSec { continue }
-        return segment.profile
+        return segment.schedule
       }
-      return segments.last!.profile
+      return segments.last!.schedule
     }
 
-    /// Returns profiles from segments after the currently active one, for fallback lookup.
-    func fallbackProfiles(
+    /// Returns the schedules to climb on at an altitude, the preferred one first.
+    ///
+    /// The active schedule's charts may end below the airplane (e.g., takeoff charts cap at
+    /// 10,000 ft), so later segments whose charts reach higher stand in for it. An equation still
+    /// gives a gradient up there, which is used only where no segment's charts reach.
+    func usableSchedules(
+      in climbProfile: ClimbProfile,
       elapsedSeconds: Double,
       altitudeFt: Double
-    ) -> [ClimbProfile.ProfileType] {
+    ) -> [ClimbSchedule] {
+      let active = activeSchedule(elapsedSeconds: elapsedSeconds, altitudeFt: altitudeFt),
+        fallbacks = fallbackSchedules(elapsedSeconds: elapsedSeconds, altitudeFt: altitudeFt),
+        schedules = [active] + fallbacks
+      return schedules.filter { !climbProfile.isAboveCharts(atFt: altitudeFt, schedule: $0) }
+        + schedules.filter { climbProfile.isAboveCharts(atFt: altitudeFt, schedule: $0) }
+    }
+
+    /// Returns schedules from segments after the currently active one, for fallback lookup.
+    func fallbackSchedules(
+      elapsedSeconds: Double,
+      altitudeFt: Double
+    ) -> [ClimbSchedule] {
       var foundActive = false
-      var result: [ClimbProfile.ProfileType] = []
+      var result: [ClimbSchedule] = []
       for segment in segments {
         if !foundActive {
           let pastAlt = segment.altFt.map { altitudeFt >= $0 } ?? false
@@ -587,7 +619,7 @@ public struct ProcedurePathGenerator {
             continue  // skip the active segment itself
           }
         } else {
-          result.append(segment.profile)
+          result.append(segment.schedule)
         }
       }
       return result

@@ -21,14 +21,16 @@ struct ModelToggleView: View {
             Image(systemName: "x.circle")
               .foregroundStyle(.red)
               .accessibilityLabel("Disadvantage")
-            Text("Will have small deviations from book values (generally less than 100 ft)")
+            Text(
+              "Will have small deviations from book values (usually less than 100 ft). The ± beside a figure is one standard deviation, not a limit on the error."
+            )
           }
           HStack {
             Image(systemName: "checkmark.circle")
               .foregroundStyle(.green)
               .accessibilityLabel("Advantage")
             Text(
-              "Will provide estimates even when flying outside of published AFM weights, altitudes, and temperatures"
+              "Will provide estimates for some weights, altitudes, and temperatures the AFM doesn’t publish, and note where it does"
             )
           }
         } else {

@@ -137,42 +137,48 @@ extension ClimbProfile {
   /// ``preview`` as though the climb charts stopped at 4,000 ft, with no figure for any climb above
   /// it.
   public static var previewChartsEndAt4000Ft: Self {
-    let chartsTopFt = 4000.0
-    let outsideCharts = ClimbData(
-      gradientFtPerNM: .offscaleHigh(clamped: nil),
-      indicatedAirspeedKts: .offscaleHigh(clamped: nil)
-    )
-    let dataPoints = preview.dataPoints.map { point in
-      func climbData(_ profile: ProfileType) -> ClimbData {
-        point.altitudeFt <= chartsTopFt ? point.climbData(for: profile) : outsideCharts
-      }
-      return DataPoint(
-        altitudeFt: point.altitudeFt,
-        outsideAirTemperatureC: point.outsideAirTemperatureC,
-        windDirectionDeg: point.windDirectionDeg,
-        windSpeedKts: point.windSpeedKts,
-        takeoff: climbData(.takeoff),
-        enrouteObstacle: climbData(.enrouteObstacle(antiIce: false)),
-        enrouteObstacleAntiIce: climbData(.enrouteObstacle(antiIce: true)),
-        enroute: climbData(.enroute(antiIce: false)),
-        enrouteAntiIce: climbData(.enroute(antiIce: true))
+    let chartsTop = Measurement(value: 4000, unit: UnitLength.feet),
+      outsideCharts = ClimbData(
+        gradient: .init(
+          field: .climbGradient,
+          identity: .climbClimbGradient,
+          value: .offscaleHigh(clamped: nil)
+        ),
+        rate: .init(
+          field: .climbRate,
+          identity: .climbClimbRate,
+          value: .offscaleHigh(clamped: nil)
+        ),
+        speed: .init(
+          field: .climbSpeed,
+          identity: .climbSpeedClimb,
+          value: .offscaleHigh(clamped: nil)
+        ),
+        trueAirspeed: .offscaleHigh(clamped: nil)
+      ),
+      noClimb = Dictionary(
+        uniqueKeysWithValues: ClimbSchedule.allSF50.map { ($0, outsideCharts) }
       )
-    }
-    return .init(dataPoints: dataPoints, seaLevelPressureInHg: preview.seaLevelPressureInHg)
+    return .init(
+      levels: preview.levels.map { level in
+        level.altitude <= chartsTop
+          ? level : .init(altitude: level.altitude, conditions: level.conditions, data: noClimb)
+      }
+    )
   }
 
   private static func preview(weightLb: Double, useRegressionModel: Bool) -> Self {
-    // swiftlint:disable:next force_try
-    try! ClimbProfileGenerator.generate(
-      windsAloft: ClimbProfileGenerator.windsAloftObservations(
+    PerformanceCalculator(
+      .g2(updatedThrustSchedule: true),
+      useRegressionModel: useRegressionModel
+    )
+    .climbProfile(
+      weight: .init(value: weightLb, unit: .pounds),
+      through: ClimbLevel.column(
         for: .preview,
         conditions: .init(temperature: .init(value: 6, unit: .celsius)),
         fieldElevation: .init(value: 0, unit: .feet)
-      ),
-      weightLb: weightLb,
-      aircraft: .sf50(.g2(updatedThrustSchedule: true)),
-      seaLevelPressureInHg: 29.92,
-      useRegressionModel: useRegressionModel
+      )
     )
   }
 }

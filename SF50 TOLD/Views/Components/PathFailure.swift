@@ -22,12 +22,16 @@ enum PathFailure: Equatable {
   /// The charts cover the conditions at `altitude` but carry no figure there.
   case chartGap(altitude: Measurement<UnitLength>)
 
+  /// The aircraft can't climb through `altitude` in these conditions.
+  case noClimb(altitude: Measurement<UnitLength>)
+
   /// The title the section shows.
   var title: LocalizedStringKey {
     switch self {
       case .procedure: "Unable to Plot"
       case .outsideCharts, .tooHeavy: "Outside the Charts"
       case .chartGap: "No Climb Data"
+      case .noClimb: "No Climb"
     }
   }
 
@@ -51,6 +55,11 @@ enum PathFailure: Equatable {
           "The climb charts carry no figure at \(altitude.asHeight, format: .height), although they cover these conditions either side of it.",
           comment: "The altitude is where the charts have a gap, e.g. “24,000 ft”."
         )
+      case .noClimb(let altitude):
+        Text(
+          "The regression model gives this aircraft no climb at \(altitude.asHeight, format: .height) in these conditions.",
+          comment: "The altitude is where the climb gradient falls to nothing, e.g. “24,000 ft”."
+        )
     }
   }
 
@@ -64,31 +73,29 @@ enum PathFailure: Equatable {
   /// failure and the procedure itself is named instead.
   init(
     climbProfile: ClimbProfile?,
-    schedule: ProcedurePathGenerator.ClimbSchedule,
-    fromAltitudeFt: Double,
-    toAltitudeFt: Double
+    plan: ProcedurePathGenerator.ClimbPlan,
+    from bottom: Measurement<UnitLength>,
+    to top: Measurement<UnitLength>
   ) {
-    guard let climbProfile, let finalSegment = schedule.segments.last,
-      let gap = climbProfile.firstGradientGap(
-        from: fromAltitudeFt,
-        to: toAltitudeFt,
-        profile: finalSegment.profile
-      )
-    else {
+    guard let climbProfile, let schedule = plan.segments.last?.schedule else {
       self = .procedure
       return
     }
-
-    if case .aboveHeaviest(let chartedLb) = climbProfile.uncoveredWeight(for: finalSegment.profile)
-    {
-      self = .tooHeavy(heaviestCharted: .init(value: chartedLb, unit: .pounds))
+    guard let gap = climbProfile.firstGradientGap(from: bottom, to: top, schedule: schedule) else {
+      self =
+        climbProfile.lowestAltitudeWithoutClimb(from: bottom, to: top, schedule: schedule)
+        .map(Self.noClimb) ?? .procedure
       return
     }
 
-    let altitude = Measurement(value: gap.altitudeFt, unit: UnitLength.feet)
+    if let heaviestCharted = climbProfile.exceededWeight(for: schedule) {
+      self = .tooHeavy(heaviestCharted: heaviestCharted)
+      return
+    }
+
     switch gap.reason {
-      case .offscaleLow, .offscaleHigh: self = .outsideCharts(altitude: altitude)
-      default: self = .chartGap(altitude: altitude)
+      case .offscaleLow, .offscaleHigh: self = .outsideCharts(altitude: gap.altitude)
+      default: self = .chartGap(altitude: gap.altitude)
     }
   }
 }

@@ -6,7 +6,7 @@ struct TakeoffResultsView: View {
   private var performance
 
   private var adjustmentsLabel: String {
-    if performance.notes.contains(where: { $0.severity == .warning }) {
+    if performance.notes.contains(where: \.isCaution) {
       return String(localized: "Adjustments and Operational Warnings…")
     }
     if !performance.notes.isEmpty {
@@ -20,6 +20,7 @@ struct TakeoffResultsView: View {
       TakeoffGroundRunView()
       TakeoffDistanceView()
       VxClimbView()
+      FigureNotesView(notes: performance.notes)
     }
 
     if performance.takeoffReport != nil {
@@ -30,9 +31,9 @@ struct TakeoffResultsView: View {
           Text(adjustmentsLabel)
         }
         .accessibilityIdentifier("takeoffAdjustmentsLink")
-        .badge(performance.notes.count)
+        .badge(performance.notes.count(where: \.isCounted))
         .badgeProminence(
-          performance.notes.contains { $0.severity == .warning } ? .increased : .standard
+          performance.notes.contains(where: \.isCaution) ? .increased : .standard
         )
       }
     }

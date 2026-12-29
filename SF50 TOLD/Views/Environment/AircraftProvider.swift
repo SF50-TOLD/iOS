@@ -5,7 +5,7 @@ import SwiftUI
 /// A view that provides the aircraft to its children via the environment.
 ///
 /// This view observes `sf50Generation` and `updatedThrustSchedule` from Defaults,
-/// constructing the full `Aircraft` and injecting it into the environment. This
+/// constructing the full `SF50Variant` and injecting it into the environment. This
 /// allows child views to simply use `@Environment(\.aircraft)` without needing
 /// to access Defaults directly.
 ///
@@ -25,8 +25,8 @@ struct AircraftProvider<Content: View>: View {
 
   @ViewBuilder var content: () -> Content
 
-  private var aircraft: Aircraft {
-    .sf50(.init(generation: sf50Generation, updatedThrustSchedule: updatedThrustSchedule))
+  private var aircraft: SF50Variant {
+    .init(generation: sf50Generation, updatedThrustSchedule: updatedThrustSchedule)
   }
 
   var body: some View {

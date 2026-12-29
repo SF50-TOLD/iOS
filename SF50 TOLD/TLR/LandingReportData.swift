@@ -31,54 +31,72 @@ class LandingReportData: BaseReportData<LandingRunwayPerformance, LandingPerform
     for runway: RunwayInput,
     conditions: Conditions,
     config: Configuration
-  ) throws -> LandingRunwayPerformance {
-    let report = try calculator.landing(
-      conditions: conditions,
-      configuration: config,
-      runway: runway,
-      safetyFactor: input.safetyFactor
+  ) -> LandingRunwayPerformance {
+    let report = calculator.landing(
+      .init(.landing, on: runway, conditions: conditions, configuration: config)
     )
 
     let available = runway.availableLandingDistance
-    let landingRun = report.results.landingRun.map { value, uncertainty in
+    let landingRun = report.results.landingRun.reading.map { value, uncertainty in
       (
         PerformanceDistance(distance: value, availableDistance: available),
         uncertainty.map { PerformanceDistance(distance: $0, availableDistance: available) }
       )
     }
-    let landingDistance = report.results.landingDistance.map { value, uncertainty in
+    let landingDistance = report.results.landingDistance.reading.map { value, uncertainty in
       (
         PerformanceDistance(distance: value, availableDistance: available),
         uncertainty.map { PerformanceDistance(distance: $0, availableDistance: available) }
       )
     }
 
-    // Determine if valid based on landing distance and go-around requirement. A clamped distance
-    // still answers the question, since it is the AFM's own figure for conditions milder than the
-    // ones asked for; only a refusal carrying no figure leaves the runway untested.
-    let isValid =
-      landingDistance.flatMap { dist in
-        report.results.meetsGoAroundClimbGradient.map { meetsReq in
-          dist.margin >= .zero && meetsReq
-        }
-      }.nominalOrClamped ?? false
+    let goAround = report.results.meetsGoAroundClimbGradient.value
 
     return LandingRunwayPerformance(
-      Vref: report.results.Vref,
+      Vref: report.results.Vref.reading,
       landingRun: landingRun,
       landingDistance: landingDistance,
-      meetsGoAroundRequirement: report.results.meetsGoAroundClimbGradient,
-      isValid: isValid
+      meetsGoAroundRequirement: goAround,
+      isValid: hasMargin(landingDistance) && !rulesOutGoAround(goAround),
+      notes: report.shownNotes.filter(\.accompaniesFigures)
     )
   }
 
-  override func determineMaxWeight(runway: RunwayInput) throws -> LimitSearchResult<UnitMass> {
-    try calculator.maxLandingWeight(
-      conditions: input.conditions,
-      runway: runway,
-      flapSetting: input.flapSetting.performanceFlapSetting,
-      minimumWeight: input.emptyWeight,
-      safetyFactor: input.safetyFactor
+  override func determineMaxWeight(runway: RunwayInput) -> LimitSearchResult<UnitMass> {
+    calculator.maxLandingWeight(
+      .init(
+        .landing,
+        on: runway,
+        conditions: input.conditions,
+        configuration: input.configuration
+      ),
+      minimumWeight: input.emptyWeight
     )
+  }
+
+  override func lengthsAreOffscale(runway: RunwayInput, config: Configuration) -> Bool {
+    let results = calculator.landing(
+      .init(.landing, on: runway, conditions: input.conditions, configuration: config)
+    ).results
+    return results.landingRun.isOffscale || results.landingDistance.isOffscale
+  }
+
+  // MARK: - Runway Fit
+
+  /// Whether a calculated distance is known and leaves the runway it was measured against.
+  ///
+  /// A clamped distance still answers the question, since it is the AFM's own figure for conditions
+  /// milder than the ones asked for; only a refusal carrying no figure leaves the runway untested.
+  private func hasMargin(_ distance: Value<PerformanceDistance>) -> Bool {
+    distance.nominalOrClamped.map { $0.margin >= .zero } ?? false
+  }
+
+  /// Whether the airplane can't be said to meet the go-around climb gradient.
+  ///
+  /// The AFM publishes no go-around weights with the flaps up or with ice. That is reported as not
+  /// available, and doesn't count against the runway.
+  private func rulesOutGoAround(_ meetsRequirement: Value<Bool>) -> Bool {
+    if case .notAvailable = meetsRequirement { return false }
+    return meetsRequirement.nominalOrClamped != true
   }
 }

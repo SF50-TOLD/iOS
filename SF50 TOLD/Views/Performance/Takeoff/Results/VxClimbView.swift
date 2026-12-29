@@ -26,7 +26,11 @@ struct VxClimbView: View {
 
   private var obstacleWithinTakeoffDistanceDescription: String? {
     performance.notes.first {
-      if case .obstacleWithinTakeoffDistance = $0 { true } else { false }
+      if case .package(let note) = $0, case .obstacleWithinTakeoffDistance = note.kind {
+        true
+      } else {
+        false
+      }
     }?.preferredDescription
   }
 

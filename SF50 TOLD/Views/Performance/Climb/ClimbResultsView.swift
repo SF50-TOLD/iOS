@@ -115,6 +115,8 @@ struct ClimbResultsView: View {
         }
       }
       .frame(maxWidth: .infinity)
+
+      FigureNotesView(notes: performance.notes)
     } footer: {
       if let weight = performance.substitutedWeight {
         Text(

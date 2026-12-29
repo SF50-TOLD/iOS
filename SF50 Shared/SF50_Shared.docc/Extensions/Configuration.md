@@ -6,4 +6,5 @@
 
 - ``weight``
 - ``flapSetting``
-- ``iceProtection``
+- ``zeroFuelWeight``
+- ``fuel``

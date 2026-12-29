@@ -20,7 +20,8 @@ TLR generation follows a two-phase pipeline:
 ``BaseReportData`` and its subclasses calculate:
 
 1. **Runway Analysis**: Maximum weight for each runway with limiting factor
-2. **Scenario Performance**: Performance under each what-if scenario
+2. **Scenario Performance**: Performance under each what-if scenario, with the
+   warnings its figures can't be read without
 
 The ``BaseReportData/generate()`` method returns a ``ReportOutput`` containing both.
 
@@ -48,16 +49,16 @@ specific implementations.
 ```swift
 class BaseReportData<PerformanceType, ScenarioType> {
     // Algorithm skeleton
-    func generate() throws -> ReportOutput<ScenarioType> {
-        let runways = try generateRunwayInfo()
-        let scenarios = try generateScenarios()
+    func generate() -> ReportOutput<ScenarioType> {
+        let runways = generateRunwayInfo()
+        let scenarios = generateScenarios()
         return .init(runwayInfo: runways, scenarios: scenarios)
     }
 
     // Template methods (overridden by subclasses)
     func operation() -> Operation { fatalError() }
-    func calculatePerformance(for:conditions:config:) throws -> PerformanceType { fatalError() }
-    func determineMaxWeight(runway:) throws -> (Measurement<UnitMass>, LimitingFactor) { fatalError() }
+    func calculatePerformance(for:conditions:config:) -> PerformanceType { fatalError() }
+    func determineMaxWeight(runway:) -> LimitSearchResult<UnitMass> { fatalError() }
     func createScenario(name:runways:) -> ScenarioType { fatalError() }
 }
 ```
@@ -73,8 +74,8 @@ class BaseReportData<PerformanceType, ScenarioType> {
 ## Max Weight Determination
 
 Both subclasses call the AircraftPerformance package's limit searches,
-`PerformanceCalculator.maxTakeoffWeight` and `maxLandingWeight`, which bisect
-in 50 lb steps from the empty weight to the structural maximum and check:
+`PerformanceCalculator.maxTakeoffWeight` and `maxLandingWeight`, which look for
+the highest weight from the empty weight to the structural maximum and check:
 
 1. The AFM's wind, airport elevation and temperature limitations
 2. AFM chart limits (a figure the tables give)
@@ -100,9 +101,9 @@ let input = PerformanceInput(
     conditions: conditions,
     weight: takeoffWeight,
     flapSetting: .flaps50,
-    safetyFactor: 1.0,
+    policies: .init(safetyFactorDry: 1.25),
     useRegressionModel: true,
-    aircraft: .sf50(.g2Plus),
+    aircraft: .g2Plus,
     emptyWeight: emptyWeight,
     date: Date()
 )
@@ -112,7 +113,7 @@ let fetcher = ScenarioFetcher(modelContainer: container)
 let scenarios = try await fetcher.fetchTakeoffScenarios()
 
 // Generate report
-let report = try generateTakeoffReport(input: input, scenarios: scenarios)
+let report = generateTakeoffReport(input: input, scenarios: scenarios)
 let pdf = try ReportPDF.render(html: report.html, documentTitle: report.documentTitle)
 ```
 

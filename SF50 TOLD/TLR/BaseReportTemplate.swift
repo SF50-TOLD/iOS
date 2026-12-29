@@ -27,6 +27,7 @@ import SwiftHtml
 /// - ``extractPerformances(from:)``: Extracts runway performances from a scenario
 /// - ``extractScenarioName(from:)``: Extracts the scenario name
 /// - ``isValid(_:)``: Whether a runway's performance meets its requirements
+/// - ``notes(of:)``: What to print under a runway's figures
 /// - ``textTitle()``: The report's untranslated name, for the text report
 /// - ``textUnitNames()``: The units the text report declares, if the operation adds any
 /// - ``textPlannedData()``, ``runwayColumns()``, ``runwayCells(for:_:)``,
@@ -186,6 +187,11 @@ class BaseReportTemplate<PerformanceType, ScenarioType> {
     fatalError("Subclasses must override isValid(_:)")
   }
 
+  // swiftlint:disable:next unavailable_function
+  func notes(of _: PerformanceType) -> [ReportNote] {
+    fatalError("Subclasses must override notes(of:)")
+  }
+
   // MARK: - Common Rendering
 
   func render(runways: [RunwayInput: RunwayInfo], scenarios: [ScenarioType]) -> String {
@@ -277,6 +283,7 @@ class BaseReportTemplate<PerformanceType, ScenarioType> {
           H3(String(localized: "\(operationType()) Performance • \(name)"))
             .class(allInvalid ? "scenario-invalid" : "")
           generatePerformanceTable(performances)
+          generateNotes(performances)
         }
       } else {
         // Other scenarios - accordion
@@ -286,8 +293,43 @@ class BaseReportTemplate<PerformanceType, ScenarioType> {
           isInvalid: allInvalid
         ) {
           generatePerformanceTable(performances)
+          generateNotes(performances)
         }
       }
+    }
+  }
+
+  /// The notes of a scenario, each once, with the runways it is about.
+  func notesByRunway(
+    _ performances: [RunwayInput: PerformanceType]
+  ) -> [(runways: [String], note: ReportNote)] {
+    performances.sorted { $0.key < $1.key }
+      .flatMap { runway, performance in
+        notes(of: performance).map { (runway.name, $0) }
+      }
+      .reduce(into: []) { grouped, entry in
+        let (runway, note) = entry,
+          description = note.preferredDescription
+        if let index = grouped.firstIndex(where: { $0.note.preferredDescription == description }) {
+          grouped[index].runways.append(runway)
+        } else {
+          grouped.append(([runway], note))
+        }
+      }
+  }
+
+  @TagBuilder
+  private func generateNotes(_ performances: [RunwayInput: PerformanceType]) -> Tag {
+    for (runways, note) in notesByRunway(performances) {
+      P(
+        String(
+          localized:
+            "\(runways, format: .list(type: .and, width: .narrow)): \(note.preferredDescription)",
+          comment:
+            "A note printed under a report’s performance table. The arguments are the runways it is about, e.g. “12, 30”, and the note."
+        )
+      )
+      .class(note.isCaution ? "warning" : "note")
     }
   }
 
@@ -479,9 +521,12 @@ class BaseReportTemplate<PerformanceType, ScenarioType> {
     Div(content()).class("kept-together")
   }
 
-  func accordionSection(id: String, title: String, isInvalid: Bool = false, content: () -> Tag)
-    -> Tag
-  {
+  func accordionSection(
+    id: String,
+    title: String,
+    isInvalid: Bool = false,
+    @TagBuilder content: () -> Tag
+  ) -> Tag {
     Div {
       Input()
         .type(.checkbox)
@@ -509,8 +554,7 @@ class BaseReportTemplate<PerformanceType, ScenarioType> {
 
 extension AircraftInfo {
   var model: String {
-    guard case .sf50(let variant) = aircraft else { return String(localized: "SF50") }
-    return switch variant {
+    switch aircraft {
       case .g1: String(localized: "SF50 G1")
       case .g2: String(localized: "SF50 G2")
       case .g2Plus: String(localized: "SF50 G2+")

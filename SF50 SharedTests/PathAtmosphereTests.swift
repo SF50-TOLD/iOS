@@ -317,35 +317,46 @@ struct ClimbProfileWindClampingTests {
   /// A profile whose lowest reported wind stands at 3,000 ft.
   private let profile: ClimbProfile
 
-  init() throws {
-    profile = try ClimbProfileGenerator.generate(
-      windsAloft: [
-        .init(altitudeFt: 3000, temperatureC: 10, windDirectionDeg: 270, windSpeedKts: 25),
-        .init(altitudeFt: 6000, temperatureC: 4, windDirectionDeg: 280, windSpeedKts: 35)
-      ],
-      weightLb: 5500,
-      aircraft: .sf50(.g2(updatedThrustSchedule: true)),
-      seaLevelPressureInHg: 29.92,
-      useRegressionModel: true
+  init() {
+    profile = PerformanceCalculator(.g2Plus, useRegressionModel: true).climbProfile(
+      weight: .init(value: 5500, unit: .pounds),
+      through: [
+        Self.level(altitudeFt: 3000, temperatureC: 10, windDirectionDeg: 270, windSpeedKts: 25),
+        Self.level(altitudeFt: 6000, temperatureC: 4, windDirectionDeg: 280, windSpeedKts: 35)
+      ]
+    )
+  }
+
+  private static func level(
+    altitudeFt: Double,
+    temperatureC: Double,
+    windDirectionDeg: Double,
+    windSpeedKts: Double
+  ) -> ClimbLevel {
+    .init(
+      altitude: .init(value: altitudeFt, unit: .feet),
+      conditions: .init(
+        windDirection: .init(value: windDirectionDeg, unit: .degrees),
+        windSpeed: .init(value: windSpeedKts, unit: .knots),
+        temperature: .init(value: temperatureC, unit: .celsius)
+      )
     )
   }
 
   @Test
-  func `carries the lowest reported wind down to the ground rather than fading to calm`() throws {
+  func `carries the lowest reported wind down to the ground rather than fading to calm`() {
     // The band a departure actually climbs through, below anything the forecast reports.
     for altitudeFt in [0.0, 500, 1500, 2999] {
-      #expect(try #require(profile.windSpeed(at: altitudeFt)) == 25)
-      #expect(try #require(profile.windDirection(at: altitudeFt)) == 270)
+      let wind = profile.wind(at: altitudeFt)
+      #expect(wind.speedKts == 25)
+      #expect(wind.directionDeg == 270)
     }
   }
 
   @Test
-  func `interpolates between reported levels`() throws {
+  func `interpolates between reported levels`() {
     #expect(
-      try #require(profile.windSpeed(at: 4500)).isApproximatelyEqual(
-        to: 30,
-        absoluteTolerance: 0.01
-      )
+      profile.wind(at: 4500).speedKts.isApproximatelyEqual(to: 30, absoluteTolerance: 0.01)
     )
   }
 }

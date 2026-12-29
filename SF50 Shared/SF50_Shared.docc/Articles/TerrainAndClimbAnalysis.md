@@ -23,7 +23,7 @@ Terrain elevation queries, climb profile generation, and obstacle clearance anal
 
 ### Climb Profile Generation
 
-- ``ClimbProfileGenerator``
+- ``ClimbLevel``
 - ``ClimbProfile``
 
 ### Procedure Path Generation

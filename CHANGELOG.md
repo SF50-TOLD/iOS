@@ -13,6 +13,59 @@ one of the two places.
 These notes are read by pilots deciding whether to update, so they describe what
 changed in the cockpit rather than what changed in the code.
 
+## 4.0.4
+
+- Takeoff, landing and climb figures have been worked out again from the AFM,
+  and many differ from the figures 4.0 gave for the same conditions. Work out
+  again any you have written down.
+- Near and below standard temperature, takeoff and landing distances use the
+  standard temperature column the AFM prints beside its fixed temperatures.
+  Most of these distances are up to 4% shorter, and a few are slightly longer.
+- Corrections for wind, slope and an unpaved runway are added together, where
+  they were multiplied. A distance with two or more of them can be up to 12%
+  shorter or longer than before.
+- On a runway that slopes uphill for takeoff or downhill for landing, the total
+  distance now includes what the slope adds to the ground run. A 2% slope
+  typically makes it 17% longer for takeoff and 8% longer for landing, and
+  maximum weights in reports can be lower. With Regression, a slope the other
+  way now makes it shorter. The AFM corrects only the ground run for slope, so a
+  note under the figures says that this part is an estimate.
+- Climb profiles read the AFM’s climb charts at pressure altitude, where they
+  used true altitude. With a low altimeter setting the climb is shallower than
+  before, and with a high one it’s steeper: about 4% at 29.2 or 30.6 inHg.
+- The contaminated safety factor now applies to takeoffs as well as landings,
+  and is never less than the dry one. Takeoff distances on a wet or
+  contaminated runway are longer if you’ve set it higher. The AFM’s takeoff
+  distances are for a dry runway, and a warning beside the figures says so.
+- Condition code 6 is a dry runway. Its landing distance is the dry one with
+  your dry safety factor, where it was always 1.67 times the dry one. If you use
+  no safety factor, it’s 40% shorter than before.
+- Some figures are gone, because the AFM has no data for them: the landing ground
+  run for condition codes 1 to 5, distances on turf that is wet or contaminated,
+  and distances with more than 10 knots of tailwind. The ground run on turf is
+  gone from Tabular too. Regression estimates it, and a note says so.
+- Landing with the flaps up on a contaminated runway now has distances.
+- Go-around performance shows N/A with the flaps up or in icing, where the AFM
+  publishes none.
+- Without weather, the app assumes the standard temperature at the airport’s
+  elevation, where it assumed 15 °C everywhere. Distances at high airports are
+  shorter than before until weather loads.
+- Regression uses new equations that follow the AFM’s tables more closely, and
+  gives no figure where they can’t be relied on. The ± beside a figure is one
+  standard deviation, not a limit on the error, and is usually smaller than
+  before.
+- Takeoff and landing reports carry the notes that the performance screens show
+  under their figures, and use each runway’s own safety factor. Before, they
+  used the selected runway’s for all of them.
+- Takeoff reports no longer mark a runway as too short only because the distance
+  was read from the edge of the AFM’s tables, as for a light airplane.
+- The widget and Siri leave out figures that need a warning they have no room
+  for: landing distances the AFM gives as a minimum for a contaminated runway,
+  takeoff distances on a runway that isn’t dry, and airports outside the AFM’s
+  elevation limits.
+- The warning of a crosswind above 18 knots with the flaps up is gone. The AFM
+  has no such limit.
+
 ## 4.0.3
 
 - SF50 TOLD asks once for your age range, as California law requires. It

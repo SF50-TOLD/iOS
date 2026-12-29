@@ -139,7 +139,10 @@ extension RunwayNumbersIntent {
       case .invalid:
         String(localized: "the \(operation) calculation failed.")
       default:
-        String(localized: "no \(operation) distance is published for these conditions.")
+        String(
+          localized:
+            "the \(operation) distance isn’t available here. Open the app for details."
+        )
     }
   }
 
@@ -168,7 +171,7 @@ extension RunwayNumbersIntent {
     )
     entity.groundRun = result?.groundRun.nominal
     entity.distance = result?.distance.nominal
-    entity.availableDistance = snapshot.availableDistance(for: operation.performanceOperation)
+    entity.availableDistance = snapshot.lengthToFit(result, for: operation)
     entity.climbGradientFtNM =
       result?.climbGradient?.nominal?
       .converted(to: .feetPerNauticalMile).value
@@ -183,9 +186,7 @@ extension RunwayNumbersIntent {
   /// without looking at the screen.
   private func dialog(for snapshot: RunwaySnapshot, result: RunwayPerformance?) -> String {
     let unit = Defaults[.runwayLengthUnit],
-      available = snapshot.availableDistance(for: operation.performanceOperation).converted(
-        to: unit
-      )
+      available = snapshot.lengthToFit(result, for: operation).converted(to: unit)
 
     guard let required = result?.distance.nominal?.converted(to: unit) else {
       return String(

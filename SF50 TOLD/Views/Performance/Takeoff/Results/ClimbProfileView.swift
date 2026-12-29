@@ -3,7 +3,6 @@ import Defaults
 import MeasurementKit
 import MeasurementKitUI
 import SF50_Shared
-import Sentry
 import SwiftData
 import SwiftUI
 
@@ -47,7 +46,8 @@ struct ClimbProfileView: View {
 
   @State private var terrainPath: ProcedureTerrainPath?
   @State private var climbProfile: ClimbProfile?
-  @State private var finalSegmentProfile: ClimbProfile.ProfileType?
+  @State private var finalSegmentSchedule: ClimbSchedule?
+  @State private var isExtrapolated = false
   @State private var isComputing = false
   @State private var pathFailure: PathFailure?
   @State private var terrainRevision = 0
@@ -72,7 +72,8 @@ struct ClimbProfileView: View {
       TerrainProfileSection(
         terrainPath: terrainPath,
         climbProfile: climbProfile,
-        finalSegmentProfile: finalSegmentProfile,
+        finalSegmentSchedule: finalSegmentSchedule,
+        isExtrapolated: isExtrapolated,
         hasWindsAloft: windsAloft != nil,
         fieldElevation: performance.airport?.elevation ?? .zero,
         time: weather.time,
@@ -206,43 +207,27 @@ struct ClimbProfileView: View {
     isComputing = true
     defer { isComputing = false }
 
-    let windsAloftObs = ClimbProfileGenerator.windsAloftObservations(
-      for: windsAloft,
-      conditions: performance.conditions,
-      fieldElevation: airport.elevation
-    )
     let fieldElevation = airport.elevation,
       fieldElevationFt = fieldElevation.converted(to: .feet).value,
-      targetAltitudeFt = (fieldElevation + Self.vectorTargetAltitudeAFE)
-        .converted(to: .feet).value
+      targetAltitude = fieldElevation + Self.vectorTargetAltitudeAFE,
+      targetAltitudeFt = targetAltitude.converted(to: .feet).value
 
-    let slpInHg =
-      performance.conditions.seaLevelPressure?
-      .converted(to: .inchesOfMercury).value
-      ?? standardSeaLevelPressure.converted(to: .inchesOfMercury).value
-
-    let climbProfile: ClimbProfile
-    do {
-      climbProfile = try ClimbProfileGenerator.generate(
-        windsAloft: windsAloftObs,
-        weightLb: performance.weight.converted(to: .pounds).value,
-        aircraft: aircraft,
-        seaLevelPressureInHg: slpInHg,
-        useRegressionModel: useRegressionModel
+    let climbProfile = PerformanceCalculator(aircraft, useRegressionModel: useRegressionModel)
+      .climbProfile(
+        weight: performance.weight,
+        through: ClimbLevel.column(
+          for: windsAloft,
+          conditions: performance.conditions,
+          fieldElevation: fieldElevation
+        )
       )
-    } catch {
-      SentrySDK.capture(error: error)
-      terrainPath = nil
-      self.climbProfile = nil
-      return
-    }
     self.climbProfile = climbProfile
 
-    let schedule = buildClimbSchedule()
-    finalSegmentProfile = schedule.segments.last?.profile
+    let plan = buildClimbPlan()
+    finalSegmentSchedule = plan.segments.last?.schedule
     let pathGenerator = ProcedurePathGenerator(
       climbProfile: climbProfile,
-      schedule: schedule,
+      plan: plan,
       magneticVariation: airport.variation
     )
 
@@ -290,14 +275,14 @@ struct ClimbProfileView: View {
       terrainPath = nil
       // A procedure climbs to its own ceiling, which may lie above every level of the profile;
       // past the top level the profile reads as that level, so the scan stops there.
-      let highestAltitudeFt =
+      let highestAltitude =
         departureType == .procedure
-        ? climbProfile.dataPoints.last?.altitudeFt ?? targetAltitudeFt : targetAltitudeFt
+        ? climbProfile.levels.last?.altitude ?? targetAltitude : targetAltitude
       pathFailure = .init(
         climbProfile: climbProfile,
-        schedule: schedule,
-        fromAltitudeFt: fieldElevationFt,
-        toAltitudeFt: highestAltitudeFt
+        plan: plan,
+        from: fieldElevation,
+        to: highestAltitude
       )
       return
     }
@@ -311,10 +296,11 @@ struct ClimbProfileView: View {
 
     guard !Task.isCancelled else { return }
     terrainPath = result
+    isExtrapolated = pathGenerator.isExtrapolated(procedurePath)
     pathFailure = nil
   }
 
-  private func buildClimbSchedule() -> ProcedurePathGenerator.ClimbSchedule {
+  private func buildClimbPlan() -> ProcedurePathGenerator.ClimbPlan {
     let fieldElevation = performance.airport?.elevation ?? .zero
     let takeoffCeiling = fieldElevation + ProcedurePathGenerator.screenHeight,
       obstacleCeiling = fieldElevation + Self.obstacleCeilingAFE
@@ -329,51 +315,51 @@ struct ClimbProfileView: View {
         let antiIce = firstSegmentAntiIce
         segments = [
           Segment(
-            profile: .takeoff,
+            schedule: .takeoff,
             upperBound: .altitude(takeoffCeiling)
           ),
           Segment(
-            profile: .enrouteObstacle(antiIce: antiIce),
+            schedule: .enrouteObstacle(antiIce: antiIce),
             upperBound: .altitude(obstacleCeiling)
           ),
-          Segment(profile: .enroute(antiIce: antiIce))
+          Segment(schedule: .enroute(antiIce: antiIce))
         ]
       case .enrouteObstacle:
         // [takeoff until 50'AFE, enrouteObstacle]
         let antiIce = firstSegmentAntiIce
         segments = [
           Segment(
-            profile: .takeoff,
+            schedule: .takeoff,
             upperBound: .altitude(takeoffCeiling)
           ),
-          Segment(profile: .enrouteObstacle(antiIce: antiIce))
+          Segment(schedule: .enrouteObstacle(antiIce: antiIce))
         ]
       case .takeoff2min:
-        let second = secondSegment.profileType(antiIce: secondSegmentAntiIce)
+        let second = secondSegment.schedule(antiIce: secondSegmentAntiIce)
         // [takeoff until 2min, ...]
         segments = [
-          Segment(profile: .takeoff, upperBound: .time(.init(value: 2, unit: .minutes)))
+          Segment(schedule: .takeoff, upperBound: .time(.init(value: 2, unit: .minutes)))
         ]
         if case .enroute = secondSegment {
           // [takeoff until 2min, enrouteObstacle until 600'AFE, enroute]
           segments.append(
             Segment(
-              profile: .enrouteObstacle(antiIce: secondSegmentAntiIce),
+              schedule: .enrouteObstacle(antiIce: secondSegmentAntiIce),
               upperBound: .altitude(obstacleCeiling)
             )
           )
         }
-        segments.append(Segment(profile: second))
+        segments.append(Segment(schedule: second))
       case .takeoff5min:
-        let second = secondSegment.profileType(antiIce: secondSegmentAntiIce)
+        let second = secondSegment.schedule(antiIce: secondSegmentAntiIce)
         // [takeoff until 5min, second]
         segments = [
-          Segment(profile: .takeoff, upperBound: .time(.init(value: 5, unit: .minutes))),
-          Segment(profile: second)
+          Segment(schedule: .takeoff, upperBound: .time(.init(value: 5, unit: .minutes))),
+          Segment(schedule: second)
         ]
     }
 
-    return ProcedurePathGenerator.ClimbSchedule(segments: segments)
+    return ProcedurePathGenerator.ClimbPlan(segments: segments)
   }
 
   // MARK: - Types
@@ -395,7 +381,7 @@ struct ClimbProfileView: View {
     /// Entered weather is carried up the synthesized column and downloaded weather is not, so the
     /// same reading gives a different climb depending on who said it.
     let conditionsSource: Conditions.Source
-    let aircraft: Aircraft
+    let aircraft: SF50Variant
     let useRegressionModel: Bool
     let firstSegment: FirstSegment
     let firstSegmentAntiIce: Bool
@@ -447,7 +433,7 @@ struct ClimbProfileView: View {
 
     var showsAntiIce: Bool { true }
 
-    func profileType(antiIce: Bool) -> ClimbProfile.ProfileType {
+    func schedule(antiIce: Bool) -> ClimbSchedule {
       switch self {
         case .enrouteObstacle: .enrouteObstacle(antiIce: antiIce)
         case .enroute: .enroute(antiIce: antiIce)

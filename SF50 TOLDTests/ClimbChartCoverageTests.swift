@@ -11,24 +11,25 @@ import Testing
 struct `Climb chart coverage` {
 
   /// The go-around's schedule: the takeoff climb for two minutes, then the obstacle climb.
-  private static let schedule = ProcedurePathGenerator.ClimbSchedule(segments: [
-    .init(profile: .takeoff, upperBound: .time(.init(value: 2, unit: .minutes))),
-    .init(profile: .enrouteObstacle(antiIce: false))
+  private static let plan = ProcedurePathGenerator.ClimbPlan(segments: [
+    .init(schedule: .takeoff, upperBound: .time(.init(value: 2, unit: .minutes))),
+    .init(schedule: .enrouteObstacle(antiIce: false))
   ])
 
   private func climbProfile(
     weightLb: Double,
     temperatureC: Double = 15,
+    altitudesFt: [Double] = [0, 3000],
     useRegressionModel: Bool
-  ) throws -> ClimbProfile {
-    try ClimbProfileGenerator.generate(
-      windsAloft: [0, 3000].map {
-        .init(altitudeFt: $0, temperatureC: temperatureC, windDirectionDeg: 0, windSpeedKts: 0)
-      },
-      weightLb: weightLb,
-      aircraft: .sf50(.g2Plus),
-      seaLevelPressureInHg: 29.92,
-      useRegressionModel: useRegressionModel
+  ) -> ClimbProfile {
+    PerformanceCalculator(.g2Plus, useRegressionModel: useRegressionModel).climbProfile(
+      weight: .init(value: weightLb, unit: .pounds),
+      through: altitudesFt.map {
+        .init(
+          altitude: .init(value: $0, unit: .feet),
+          conditions: .init(temperature: .init(value: temperatureC, unit: .celsius))
+        )
+      }
     )
   }
 
@@ -57,12 +58,35 @@ struct `Climb chart coverage` {
     return .init(container: try AppStore.makeInMemoryContainer())
   }
 
+  private func generator(flying climbProfile: ClimbProfile) -> ProcedurePathGenerator {
+    .init(
+      climbProfile: climbProfile,
+      plan: Self.plan,
+      magneticVariation: .init(value: 13, unit: .degrees)
+    )
+  }
+
+  private func path(
+    from generator: ProcedurePathGenerator,
+    startAltitudeFt: Double = 9
+  ) throws -> ProcedurePath {
+    try #require(
+      generator.headingPath(
+        from: .init(latitude: 37.72, longitude: -122.22),
+        magneticDirection: .init(value: 280, unit: .degrees),
+        isHeading: true,
+        startAltitudeFt: startAltitudeFt,
+        targetAltitudeFt: startAltitudeFt + 2000
+      )
+    )
+  }
+
   private func failure(of climbProfile: ClimbProfile) -> PathFailure {
     .init(
       climbProfile: climbProfile,
-      schedule: Self.schedule,
-      fromAltitudeFt: 9,
-      toAltitudeFt: 2009
+      plan: Self.plan,
+      from: .init(value: 9, unit: .feet),
+      to: .init(value: 2009, unit: .feet)
     )
   }
 
@@ -70,55 +94,84 @@ struct `Climb chart coverage` {
   func `plots the climb of an aircraft lighter than the charts cover`(useRegressionModel: Bool)
     throws
   {
-    let generator = ProcedurePathGenerator(
-      climbProfile: try climbProfile(weightLb: 4200, useRegressionModel: useRegressionModel),
-      schedule: Self.schedule,
-      magneticVariation: .init(value: 13, unit: .degrees)
-    )
-    let path = try #require(
-      generator.headingPath(
-        from: .init(latitude: 37.72, longitude: -122.22),
-        magneticDirection: .init(value: 280, unit: .degrees),
-        isHeading: true,
-        startAltitudeFt: 9,
-        targetAltitudeFt: 2009
-      )
-    )
+    let climbProfile = climbProfile(weightLb: 4200, useRegressionModel: useRegressionModel),
+      path = try path(from: generator(flying: climbProfile))
     #expect(path.points.last?.altitudeFt == 2009)
   }
 
-  @Test(arguments: [true, false])
-  func `names the heaviest charted weight to a heavier aircraft`(useRegressionModel: Bool) throws {
-    let profile = try climbProfile(weightLb: 6100, useRegressionModel: useRegressionModel)
+  @Test
+  func `names the heaviest charted weight to a heavier aircraft by the tables`() throws {
+    let profile = climbProfile(weightLb: 6100, useRegressionModel: false)
     #expect(
       failure(of: profile) == .tooHeavy(heaviestCharted: .init(value: 6000, unit: .pounds))
     )
   }
 
-  @Test(arguments: [true, false])
-  func `reports a temperature off the charts as outside them, not as a gap in them`(
-    useRegressionModel: Bool
-  ) throws {
-    let profile = try climbProfile(
-      weightLb: 4200,
-      temperatureC: 55,
-      useRegressionModel: useRegressionModel
-    )
+  @Test
+  func `reports a temperature off the tables as outside them, not as a gap in them`() throws {
+    let profile = climbProfile(weightLb: 4200, temperatureC: 55, useRegressionModel: false)
     #expect(failure(of: profile) == .outsideCharts(altitude: .init(value: 9, unit: .feet)))
   }
 
   @Test
+  func `marks a climb as extrapolated only where the equations go beyond the charts`() throws {
+    func isExtrapolated(
+      weightLb: Double,
+      temperatureC: Double = 15,
+      altitudesFt: [Double] = [0, 3000]
+    ) throws -> Bool {
+      let generator = generator(
+        flying: climbProfile(
+          weightLb: weightLb,
+          temperatureC: temperatureC,
+          altitudesFt: altitudesFt,
+          useRegressionModel: true
+        )
+      )
+      return generator.isExtrapolated(try path(from: generator))
+    }
+
+    #expect(try !isExtrapolated(weightLb: 5000))
+    #expect(try !isExtrapolated(weightLb: 5000, altitudesFt: [-200, 3000]))
+    #expect(try isExtrapolated(weightLb: 6100))
+    #expect(try isExtrapolated(weightLb: 5000, temperatureC: 55))
+  }
+
+  /// The takeoff climb equation gives gradients above the takeoff climb chart, far better than the
+  /// obstacle climb's.
+  @Test
+  func `climbs on the obstacle charts above the takeoff charts`() throws {
+    let
+      climbProfile = climbProfile(
+        weightLb: 5000,
+        temperatureC: -10,
+        altitudesFt: [10_500, 13_500],
+        useRegressionModel: true
+      ),
+      generator = generator(flying: climbProfile),
+      points = try path(from: generator, startAltitudeFt: 10_500).points,
+      gradientFtPerNM =
+        (points[1].altitudeFt - points[0].altitudeFt)
+        / (points[1].distanceNM - points[0].distanceNM),
+      obstacleFtPerNM = try #require(
+        climbProfile.gradientFtPerNM(at: 10_500, schedule: .enrouteObstacle(antiIce: false))
+      )
+
+    #expect(abs(gradientFtPerNM - obstacleFtPerNM) < 5)
+  }
+
+  @Test
   func `notes the charted weight only where its figures stand in for a lighter one`() throws {
-    let profileType = ClimbProfile.ProfileType.enrouteObstacle(antiIce: false)
+    let schedule = ClimbSchedule.enrouteObstacle(antiIce: false)
 
-    let tabular = try climbProfile(weightLb: 4200, useRegressionModel: false)
-    #expect(tabular.substitutedWeight(for: profileType) == .init(value: 4500, unit: .pounds))
+    let tabular = climbProfile(weightLb: 4200, useRegressionModel: false)
+    #expect(tabular.substitutedWeight(for: schedule) == .init(value: 4500, unit: .pounds))
 
-    let extrapolated = try climbProfile(weightLb: 4200, useRegressionModel: true)
-    #expect(extrapolated.substitutedWeight(for: profileType) == nil)
+    let extrapolated = climbProfile(weightLb: 4200, useRegressionModel: true)
+    #expect(extrapolated.substitutedWeight(for: schedule) == nil)
 
-    let charted = try climbProfile(weightLb: 5000, useRegressionModel: false)
-    #expect(charted.substitutedWeight(for: profileType) == nil)
+    let charted = climbProfile(weightLb: 5000, useRegressionModel: false)
+    #expect(charted.substitutedWeight(for: schedule) == nil)
   }
 
   @MainActor

@@ -45,7 +45,7 @@ extension TakeoffDistanceView {
     guard let available = performance.availableTakeoffDistance else { return nil }
 
     switch performance.takeoffDistance {
-      case .value(let distance):
+      case .value(let distance), .offscaleLow(clamped: .some(let distance)):
         return verdict(required: distance, upperEstimate: distance, available: available)
       case .valueWithUncertainty(let distance, let uncertainty):
         return verdict(

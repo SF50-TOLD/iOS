@@ -37,7 +37,7 @@ struct TerrainProfileChartView: View {
   ///
   /// More than the step a climb takes, which can carry the path a little past the edge before the
   /// charts stop answering.
-  private static let chartEdgeProbeFt = 100.0
+  private static let chartEdgeProbe = Measurement(value: 100, unit: UnitLength.feet)
 
   /// How much of the plotted height is added above a path that stops at the edge of the climb
   /// charts, so the band beyond that edge shows.
@@ -61,7 +61,7 @@ struct TerrainProfileChartView: View {
   var climbProfile: ClimbProfile?
 
   /// The climb chart the path finishes its climb on, whose uncovered altitudes are marked.
-  var finalSegmentProfile: ClimbProfile.ProfileType?
+  var finalSegmentSchedule: ClimbSchedule?
 
   /// The weather field drawn behind the terrain and the path.
   var weatherLayer: WeatherProfileLayer = .none
@@ -351,7 +351,7 @@ struct TerrainProfileChartView: View {
       of: terrainPath,
       fieldElevation: fieldElevation,
       climbProfile: climbProfile,
-      finalSegmentProfile: finalSegmentProfile
+      finalSegmentSchedule: finalSegmentSchedule
     )
   }
 
@@ -361,7 +361,7 @@ struct TerrainProfileChartView: View {
       of: terrainPath,
       fieldElevation: fieldElevation,
       climbProfile: climbProfile,
-      finalSegmentProfile: finalSegmentProfile
+      finalSegmentSchedule: finalSegmentSchedule
     )
     .map { scale.axisAltitude($0.lowerBound)...scale.axisAltitude($0.upperBound) }
   }
@@ -405,20 +405,16 @@ struct TerrainProfileChartView: View {
     of terrainPath: ProcedureTerrainPath,
     fieldElevation: Measurement<UnitLength>,
     climbProfile: ClimbProfile?,
-    finalSegmentProfile: ClimbProfile.ProfileType?
+    finalSegmentSchedule: ClimbSchedule?
   ) -> Measurement<UnitLength> {
     let top = terrainPath.maxAltitude(fieldElevation: fieldElevation)
-    guard let climbProfile, let finalSegmentProfile else { return top }
+    guard let climbProfile, let finalSegmentSchedule else { return top }
 
-    let topFt = top.converted(to: .feet).value,
-      fieldElevationFt = fieldElevation.converted(to: .feet).value
-    let chartsEndAtTop =
-      climbProfile.gradient(at: topFt + chartEdgeProbeFt, profile: finalSegmentProfile) == nil
+    let justAboveTop = top + chartEdgeProbe,
+      chartsEndAtTop =
+        climbProfile.gradient(at: justAboveTop, schedule: finalSegmentSchedule).nominal == nil
     guard chartsEndAtTop else { return top }
-    return .init(
-      value: topFt + (topFt - fieldElevationFt) * outsideChartsHeadroomFraction,
-      unit: .feet
-    )
+    return top + (top - fieldElevation) * outsideChartsHeadroomFraction
   }
 
   /// The altitude bands on a chart of this path that the final climb segment's chart does not
@@ -427,23 +423,19 @@ struct TerrainProfileChartView: View {
     of terrainPath: ProcedureTerrainPath,
     fieldElevation: Measurement<UnitLength>,
     climbProfile: ClimbProfile?,
-    finalSegmentProfile: ClimbProfile.ProfileType?
+    finalSegmentSchedule: ClimbSchedule?
   ) -> [ClosedRange<Measurement<UnitLength>>] {
-    guard let climbProfile, let finalSegmentProfile else { return [] }
-    let ceilingFt = ceiling(
-      of: terrainPath,
-      fieldElevation: fieldElevation,
-      climbProfile: climbProfile,
-      finalSegmentProfile: finalSegmentProfile
-    )
-    .converted(to: .feet).value
-
+    guard let climbProfile, let finalSegmentSchedule else { return [] }
     return climbProfile.bandsWithoutGradient(
-      from: fieldElevation.converted(to: .feet).value,
-      to: ceilingFt,
-      profile: finalSegmentProfile
+      from: fieldElevation,
+      to: ceiling(
+        of: terrainPath,
+        fieldElevation: fieldElevation,
+        climbProfile: climbProfile,
+        finalSegmentSchedule: finalSegmentSchedule
+      ),
+      schedule: finalSegmentSchedule
     )
-    .map { .init(value: $0.lowerBound, unit: .feet)...(.init(value: $0.upperBound, unit: .feet)) }
   }
 
   /// Whether the aircraft is at or below the terrain at this sample.
@@ -712,7 +704,7 @@ private struct ChartPreview: View {
       fieldElevation: .zero,
       atmosphere: atmosphere,
       climbProfile: climbProfile,
-      finalSegmentProfile: .enrouteObstacle(antiIce: false),
+      finalSegmentSchedule: .enrouteObstacle(antiIce: false),
       weatherLayer: layer,
       showsWindBarbs: showsWindBarbs
     )

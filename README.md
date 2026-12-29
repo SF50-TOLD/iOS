@@ -54,7 +54,7 @@ official sources when using this app.
 | Target or directory | Contents |
 |---|---|
 | `SF50 TOLD/` | The iOS app: SwiftUI views, data loaders, TLR generation, App Intents |
-| `SF50 Shared/` | Framework shared with the widget: models, performance models and AFM data, weather, NOTAMs, terrain, SwiftData stores |
+| `SF50 Shared/` | Framework shared with the widget: models, performance calculations, weather, NOTAMs, terrain, SwiftData stores |
 | `SF50 Runways/` | The widget extension |
 | `TerrainAssets/` | The Background Assets downloader extension for terrain regions |
 | `NOTAMParsing/` | Local package that parses NOTAM text |
@@ -73,13 +73,16 @@ Related repositories:
 - [NavDataDistribution](https://github.com/SF50-TOLD/NavDataDistribution)
   generates the per-cycle airport, procedure and obstacle data the app
   downloads.
-- [Data-Extraction](https://github.com/SF50-TOLD/Data-Extraction) extracts the
-  AFM tables and fits the regression models in `SF50 Shared/Data/`.
+- [SF50-Performance](https://github.com/SF50-TOLD/SF50-Performance) computes the
+  takeoff, landing and climb figures.
+- [AircraftData](https://github.com/SF50-TOLD/AircraftData) holds the AFM tables
+  and the equations fitted to them. The app builds in the SF50's alone.
 
 ### Performance data
 
 The tabular model interpolates the AFM tables and reports N/A outside them; the
-regression model may extrapolate where that is sensible. Data comes from:
+regression model reads equations fitted to them and extrapolates where that is
+sensible, with a ± of one standard deviation. Data comes from:
 
 - G1: P/N 31452-001 Rev A1
 - G2–G3: P/N 31452-002 Rev A1

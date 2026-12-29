@@ -67,7 +67,7 @@ struct TakeoffReportButton: View {
           conditions = performance.conditions,
           weight = performance.weight,
           flapSetting = performance.flapSetting,
-          safetyFactor = Defaults[.safetyFactorDry],
+          policies = Defaults.Keys.performancePolicies,
           useRegressionModel = Defaults[.useRegressionModel],
           aircraft = Defaults.Keys.aircraft,
           emptyWeight = Defaults[.emptyWeight],
@@ -80,13 +80,13 @@ struct TakeoffReportButton: View {
           conditions: conditions,
           weight: weight,
           flapSetting: flapSetting,
-          safetyFactor: safetyFactor,
+          policies: policies,
           useRegressionModel: useRegressionModel,
           aircraft: aircraft,
           emptyWeight: emptyWeight,
           date: date
         )
-        let generatedReport = try generateTakeoffReport(input: input, scenarios: scenarios)
+        let generatedReport = generateTakeoffReport(input: input, scenarios: scenarios)
 
         await MainActor.run {
           presentation.report = IdentifiableReport(report: generatedReport)

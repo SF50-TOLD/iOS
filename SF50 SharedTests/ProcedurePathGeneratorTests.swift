@@ -19,38 +19,13 @@ struct ProcedurePathGeneratorTests {
   /// Standard climb profile: 300 ft/NM constant
   private var climbProfile: ClimbProfile { Helper.createTestClimbProfile() }
 
-  /// A 300 ft/NM climb profile whose charts carry figures up to `ceilingFt` and none above it.
-  private static func climbProfile(withFiguresThroughFt ceilingFt: Double) -> ClimbProfile {
-    let dataPoints = stride(from: 0.0, through: 30000, by: 5000).map { altitudeFt in
-      let climbData =
-        altitudeFt <= ceilingFt
-        ? ClimbProfile.ClimbData(gradientFtPerNM: .value(300), indicatedAirspeedKts: .value(170))
-        : ClimbProfile.ClimbData(
-          gradientFtPerNM: .offscaleHigh(clamped: nil),
-          indicatedAirspeedKts: .offscaleHigh(clamped: nil)
-        )
-      return ClimbProfile.DataPoint(
-        altitudeFt: altitudeFt,
-        outsideAirTemperatureC: 15.0 - altitudeFt * 0.00198,
-        windDirectionDeg: 0,
-        windSpeedKts: 0,
-        takeoff: climbData,
-        enrouteObstacle: climbData,
-        enrouteObstacleAntiIce: climbData,
-        enroute: climbData,
-        enrouteAntiIce: climbData
-      )
-    }
-    return ClimbProfile(dataPoints: dataPoints, seaLevelPressureInHg: 29.92)
-  }
-
   // MARK: - Departure Path Tests
 
   @Test
   func `departure path empty fixes`() {
     let result = ProcedurePathGenerator(
       climbProfile: climbProfile,
-      schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+      plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
       magneticVariation: magneticVariation
     ).departurePath(
       from: [],
@@ -72,7 +47,7 @@ struct ProcedurePathGeneratorTests {
     let path = try #require(
       ProcedurePathGenerator(
         climbProfile: climbProfile,
-        schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+        plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
         magneticVariation: magneticVariation
       ).departurePath(
         from: [fix],
@@ -97,7 +72,7 @@ struct ProcedurePathGeneratorTests {
     let path = try #require(
       ProcedurePathGenerator(
         climbProfile: climbProfile,
-        schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+        plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
         magneticVariation: magneticVariation
       ).departurePath(
         from: [fix],
@@ -150,7 +125,7 @@ struct ProcedurePathGeneratorTests {
     let path = try #require(
       ProcedurePathGenerator(
         climbProfile: climbProfile,
-        schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+        plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
         magneticVariation: magneticVariation
       ).departurePath(
         from: fixes,
@@ -185,7 +160,7 @@ struct ProcedurePathGeneratorTests {
     let path = try #require(
       ProcedurePathGenerator(
         climbProfile: climbProfile,
-        schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+        plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
         magneticVariation: magneticVariation
       ).departurePath(
         from: [fix1, fix0],
@@ -214,7 +189,7 @@ struct ProcedurePathGeneratorTests {
     let path = try #require(
       ProcedurePathGenerator(
         climbProfile: climbProfile,
-        schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+        plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
         magneticVariation: magneticVariation
       ).departurePath(
         from: [fix],
@@ -245,7 +220,7 @@ struct ProcedurePathGeneratorTests {
     let path = try #require(
       ProcedurePathGenerator(
         climbProfile: climbProfile,
-        schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+        plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
         magneticVariation: magneticVariation
       ).departurePath(
         from: [fix],
@@ -276,7 +251,7 @@ struct ProcedurePathGeneratorTests {
     let path = try #require(
       ProcedurePathGenerator(
         climbProfile: climbProfile,
-        schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+        plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
         magneticVariation: magneticVariation
       ).departurePath(
         from: [fix],
@@ -308,7 +283,7 @@ struct ProcedurePathGeneratorTests {
     let path = try #require(
       ProcedurePathGenerator(
         climbProfile: climbProfile,
-        schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+        plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
         magneticVariation: magneticVariation
       ).departurePath(
         from: [fix],
@@ -344,7 +319,7 @@ struct ProcedurePathGeneratorTests {
     let path = try #require(
       ProcedurePathGenerator(
         climbProfile: climbProfile,
-        schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+        plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
         magneticVariation: magneticVariation
       ).departurePath(
         from: [fix, faFix],
@@ -381,7 +356,7 @@ struct ProcedurePathGeneratorTests {
     let path = try #require(
       ProcedurePathGenerator(
         climbProfile: climbProfile,
-        schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+        plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
         magneticVariation: magneticVariation
       ).departurePath(
         from: [fix, caFix],
@@ -415,7 +390,7 @@ struct ProcedurePathGeneratorTests {
     let path = try #require(
       ProcedurePathGenerator(
         climbProfile: climbProfile,
-        schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+        plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
         magneticVariation: magneticVariation
       ).departurePath(
         from: [fix, haFix],
@@ -449,7 +424,7 @@ struct ProcedurePathGeneratorTests {
     let path = try #require(
       ProcedurePathGenerator(
         climbProfile: climbProfile,
-        schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+        plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
         magneticVariation: magneticVariation
       ).departurePath(
         from: [fix, faFix],
@@ -486,7 +461,7 @@ struct ProcedurePathGeneratorTests {
     let path = try #require(
       ProcedurePathGenerator(
         climbProfile: climbProfile,
-        schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+        plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
         magneticVariation: magneticVariation
       ).departurePath(
         from: [fix, faFix],
@@ -521,7 +496,7 @@ struct ProcedurePathGeneratorTests {
     )
     let result = ProcedurePathGenerator(
       climbProfile: climbProfile,
-      schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+      plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
       magneticVariation: magneticVariation
     ).departurePath(
       from: [fix, faFix],
@@ -554,7 +529,7 @@ struct ProcedurePathGeneratorTests {
     let path = try #require(
       ProcedurePathGenerator(
         climbProfile: climbProfile,
-        schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+        plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
         magneticVariation: magneticVariation
       ).departurePath(
         from: [fix, faFix],
@@ -601,7 +576,7 @@ struct ProcedurePathGeneratorTests {
     let path = try #require(
       ProcedurePathGenerator(
         climbProfile: profile,
-        schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+        plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
         magneticVariation: magneticVariation
       ).departurePath(
         from: [fix1, fix2],
@@ -645,7 +620,7 @@ struct ProcedurePathGeneratorTests {
     let path = try #require(
       ProcedurePathGenerator(
         climbProfile: climbProfile,
-        schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+        plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
         magneticVariation: magneticVariation
       ).departurePath(
         from: [fix],
@@ -685,7 +660,7 @@ struct ProcedurePathGeneratorTests {
     )
     let result = ProcedurePathGenerator(
       climbProfile: climbProfile,
-      schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+      plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
       magneticVariation: magneticVariation
     ).departurePath(
       from: [holdFix, nextFix],
@@ -710,7 +685,7 @@ struct ProcedurePathGeneratorTests {
     let path = try #require(
       ProcedurePathGenerator(
         climbProfile: climbProfile,
-        schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+        plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
         magneticVariation: magneticVariation
       ).departurePath(
         from: [fix],
@@ -740,7 +715,7 @@ struct ProcedurePathGeneratorTests {
     let path = try #require(
       ProcedurePathGenerator(
         climbProfile: climbProfile,
-        schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+        plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
         magneticVariation: magneticVariation
       ).departurePath(
         from: [fix],
@@ -772,7 +747,7 @@ struct ProcedurePathGeneratorTests {
     let path = try #require(
       ProcedurePathGenerator(
         climbProfile: climbProfile,
-        schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+        plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
         magneticVariation: magneticVariation
       ).departurePath(
         from: [fix],
@@ -808,7 +783,7 @@ struct ProcedurePathGeneratorTests {
     )
     let result = ProcedurePathGenerator(
       climbProfile: climbProfile,
-      schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+      plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
       magneticVariation: magneticVariation
     ).departurePath(
       from: [ptFix, nextFix],
@@ -828,7 +803,7 @@ struct ProcedurePathGeneratorTests {
     )
     let result = ProcedurePathGenerator(
       climbProfile: climbProfile,
-      schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+      plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
       magneticVariation: magneticVariation
     ).departurePath(
       from: [fix],
@@ -862,7 +837,7 @@ struct ProcedurePathGeneratorTests {
     let path = try #require(
       ProcedurePathGenerator(
         climbProfile: climbProfile,
-        schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+        plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
         magneticVariation: magneticVariation
       ).departurePath(
         from: [ciLeg, cfLeg],
@@ -895,7 +870,7 @@ struct ProcedurePathGeneratorTests {
     )
     let result = ProcedurePathGenerator(
       climbProfile: climbProfile,
-      schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+      plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
       magneticVariation: magneticVariation
     ).departurePath(
       from: [fix],
@@ -931,7 +906,7 @@ struct ProcedurePathGeneratorTests {
     let path = try #require(
       ProcedurePathGenerator(
         climbProfile: climbProfile,
-        schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+        plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
         magneticVariation: magneticVariation
       ).departurePath(
         from: [crLeg],
@@ -963,7 +938,7 @@ struct ProcedurePathGeneratorTests {
     )
     let result = ProcedurePathGenerator(
       climbProfile: climbProfile,
-      schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+      plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
       magneticVariation: magneticVariation
     ).departurePath(
       from: [crLeg],
@@ -986,7 +961,7 @@ struct ProcedurePathGeneratorTests {
     )
     let result = ProcedurePathGenerator(
       climbProfile: climbProfile,
-      schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+      plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
       magneticVariation: magneticVariation
     ).departurePath(
       from: [crLeg],
@@ -1004,7 +979,7 @@ struct ProcedurePathGeneratorTests {
     )
     let result = ProcedurePathGenerator(
       climbProfile: climbProfile,
-      schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+      plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
       magneticVariation: magneticVariation
     ).departurePath(
       from: [fix],
@@ -1049,7 +1024,7 @@ struct ProcedurePathGeneratorTests {
     let path = try #require(
       ProcedurePathGenerator(
         climbProfile: climbProfile,
-        schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+        plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
         magneticVariation: magneticVariation
       ).departurePath(
         from: [vaLeg, viLeg, cfLeg],
@@ -1083,7 +1058,7 @@ struct ProcedurePathGeneratorTests {
     )
     let result = ProcedurePathGenerator(
       climbProfile: climbProfile,
-      schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+      plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
       magneticVariation: magneticVariation
     ).departurePath(
       from: [fix],
@@ -1119,7 +1094,7 @@ struct ProcedurePathGeneratorTests {
     let path = try #require(
       ProcedurePathGenerator(
         climbProfile: climbProfile,
-        schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+        plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
         magneticVariation: magneticVariation
       ).departurePath(
         from: [viLeg, cfLeg],
@@ -1173,7 +1148,7 @@ struct ProcedurePathGeneratorTests {
     let path = try #require(
       ProcedurePathGenerator(
         climbProfile: climbProfile,
-        schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+        plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
         magneticVariation: magneticVariation
       ).departurePath(
         from: [vrLeg],
@@ -1201,7 +1176,7 @@ struct ProcedurePathGeneratorTests {
     )
     let result = ProcedurePathGenerator(
       climbProfile: climbProfile,
-      schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+      plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
       magneticVariation: magneticVariation
     ).departurePath(
       from: [fix],
@@ -1219,7 +1194,7 @@ struct ProcedurePathGeneratorTests {
     )
     let result = ProcedurePathGenerator(
       climbProfile: climbProfile,
-      schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+      plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
       magneticVariation: magneticVariation
     ).departurePath(
       from: [fix],
@@ -1254,7 +1229,7 @@ struct ProcedurePathGeneratorTests {
     let path = try #require(
       ProcedurePathGenerator(
         climbProfile: climbProfile,
-        schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+        plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
         magneticVariation: magneticVariation
       ).departurePath(
         from: [initialFix, arcFix],
@@ -1291,7 +1266,7 @@ struct ProcedurePathGeneratorTests {
     let path = try #require(
       ProcedurePathGenerator(
         climbProfile: climbProfile,
-        schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+        plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
         magneticVariation: magneticVariation
       ).departurePath(
         from: [initialFix, arcFix],
@@ -1347,7 +1322,7 @@ struct ProcedurePathGeneratorTests {
     let path = try #require(
       ProcedurePathGenerator(
         climbProfile: climbProfile,
-        schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+        plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
         magneticVariation: magneticVariation
       ).departurePath(
         from: [initialFix, arcFix],
@@ -1380,7 +1355,7 @@ struct ProcedurePathGeneratorTests {
     let path = try #require(
       ProcedurePathGenerator(
         climbProfile: climbProfile,
-        schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+        plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
         magneticVariation: magneticVariation
       ).missedApproachPath(
         from: [fix],
@@ -1399,7 +1374,7 @@ struct ProcedurePathGeneratorTests {
   func `missed approach path empty fixes`() {
     let result = ProcedurePathGenerator(
       climbProfile: climbProfile,
-      schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+      plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
       magneticVariation: magneticVariation
     ).missedApproachPath(
       from: [],
@@ -1440,7 +1415,7 @@ struct ProcedurePathGeneratorTests {
     let path = try #require(
       ProcedurePathGenerator(
         climbProfile: climbProfile,
-        schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+        plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
         magneticVariation: magneticVariation
       ).missedApproachPath(
         from: legs,
@@ -1492,7 +1467,7 @@ struct ProcedurePathGeneratorTests {
     let path = try #require(
       ProcedurePathGenerator(
         climbProfile: climbProfile,
-        schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+        plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
         magneticVariation: magneticVariation
       ).missedApproachPath(
         from: legs,
@@ -1536,7 +1511,7 @@ struct ProcedurePathGeneratorTests {
     let path = try #require(
       ProcedurePathGenerator(
         climbProfile: climbProfile,
-        schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+        plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
         magneticVariation: magneticVariation
       ).missedApproachPath(
         from: legs,
@@ -1579,7 +1554,7 @@ struct ProcedurePathGeneratorTests {
     let headwindPath = try #require(
       ProcedurePathGenerator(
         climbProfile: headwindProfile,
-        schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+        plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
         magneticVariation: magneticVariation
       ).missedApproachPath(
         from: legs,
@@ -1590,7 +1565,7 @@ struct ProcedurePathGeneratorTests {
     let noWindPath = try #require(
       ProcedurePathGenerator(
         climbProfile: noWindProfile,
-        schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+        plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
         magneticVariation: magneticVariation
       ).missedApproachPath(
         from: legs,
@@ -1606,9 +1581,9 @@ struct ProcedurePathGeneratorTests {
 
   @Test
   func `missed approach go around schedule`() throws {
-    let schedule = ProcedurePathGenerator.ClimbSchedule(segments: [
-      .init(profile: .takeoff, upperBound: .time(.init(value: 2, unit: .minutes))),
-      .init(profile: .enrouteObstacle(antiIce: false))
+    let plan = ProcedurePathGenerator.ClimbPlan(segments: [
+      .init(schedule: .takeoff, upperBound: .time(.init(value: 2, unit: .minutes))),
+      .init(schedule: .enrouteObstacle(antiIce: false))
     ])
     let legs = [
       Helper.createTestLeg(
@@ -1637,7 +1612,7 @@ struct ProcedurePathGeneratorTests {
     let path = try #require(
       ProcedurePathGenerator(
         climbProfile: climbProfile,
-        schedule: schedule,
+        plan: plan,
         magneticVariation: magneticVariation
       ).missedApproachPath(
         from: legs,
@@ -1686,7 +1661,7 @@ struct ProcedurePathGeneratorTests {
     let haPath = try #require(
       ProcedurePathGenerator(
         climbProfile: profile,
-        schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+        plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
         magneticVariation: magneticVariation
       ).departurePath(
         from: [fix, haFix],
@@ -1697,7 +1672,7 @@ struct ProcedurePathGeneratorTests {
     let caPath = try #require(
       ProcedurePathGenerator(
         climbProfile: profile,
-        schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+        plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
         magneticVariation: magneticVariation
       ).departurePath(
         from: [fix, caFix],
@@ -1748,7 +1723,7 @@ struct ProcedurePathGeneratorTests {
     let windPath = try #require(
       ProcedurePathGenerator(
         climbProfile: windProfile,
-        schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+        plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
         magneticVariation: magneticVariation
       ).departurePath(
         from: [fix, haFix],
@@ -1759,7 +1734,7 @@ struct ProcedurePathGeneratorTests {
     let noWindPath = try #require(
       ProcedurePathGenerator(
         climbProfile: noWindProfile,
-        schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+        plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
         magneticVariation: magneticVariation
       ).departurePath(
         from: [fix, haFix],
@@ -1805,7 +1780,7 @@ struct ProcedurePathGeneratorTests {
     let windPath = try #require(
       ProcedurePathGenerator(
         climbProfile: windProfile,
-        schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+        plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
         magneticVariation: magneticVariation
       ).departurePath(
         from: [fix, haFix],
@@ -1816,7 +1791,7 @@ struct ProcedurePathGeneratorTests {
     let noWindPath = try #require(
       ProcedurePathGenerator(
         climbProfile: noWindProfile,
-        schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+        plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
         magneticVariation: magneticVariation
       ).departurePath(
         from: [fix, haFix],
@@ -1862,7 +1837,7 @@ struct ProcedurePathGeneratorTests {
     let windPath = try #require(
       ProcedurePathGenerator(
         climbProfile: windProfile,
-        schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+        plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
         magneticVariation: magneticVariation
       ).departurePath(
         from: [fix, haFix],
@@ -1873,7 +1848,7 @@ struct ProcedurePathGeneratorTests {
     let noWindPath = try #require(
       ProcedurePathGenerator(
         climbProfile: noWindProfile,
-        schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+        plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
         magneticVariation: magneticVariation
       ).departurePath(
         from: [fix, haFix],
@@ -1921,7 +1896,7 @@ struct ProcedurePathGeneratorTests {
     let windPath = try #require(
       ProcedurePathGenerator(
         climbProfile: windProfile,
-        schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+        plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
         magneticVariation: magneticVariation
       ).departurePath(
         from: [fix, caFix],
@@ -1932,7 +1907,7 @@ struct ProcedurePathGeneratorTests {
     let noWindPath = try #require(
       ProcedurePathGenerator(
         climbProfile: noWindProfile,
-        schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+        plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
         magneticVariation: magneticVariation
       ).departurePath(
         from: [fix, caFix],
@@ -1975,7 +1950,7 @@ struct ProcedurePathGeneratorTests {
     let windPath = try #require(
       ProcedurePathGenerator(
         climbProfile: windProfile,
-        schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+        plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
         magneticVariation: magneticVariation
       ).departurePath(
         from: [fix, caFix],
@@ -1986,7 +1961,7 @@ struct ProcedurePathGeneratorTests {
     let noWindPath = try #require(
       ProcedurePathGenerator(
         climbProfile: noWindProfile,
-        schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+        plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
         magneticVariation: magneticVariation
       ).departurePath(
         from: [fix, caFix],
@@ -2031,7 +2006,7 @@ struct ProcedurePathGeneratorTests {
     let windPath = try #require(
       ProcedurePathGenerator(
         climbProfile: windProfile,
-        schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+        plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
         magneticVariation: magneticVariation
       ).departurePath(
         from: [fix, caFix],
@@ -2042,7 +2017,7 @@ struct ProcedurePathGeneratorTests {
     let noWindPath = try #require(
       ProcedurePathGenerator(
         climbProfile: noWindProfile,
-        schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+        plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
         magneticVariation: magneticVariation
       ).departurePath(
         from: [fix, caFix],
@@ -2092,7 +2067,7 @@ struct ProcedurePathGeneratorTests {
     let path = try #require(
       ProcedurePathGenerator(
         climbProfile: climbProfile,
-        schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+        plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
         magneticVariation: magneticVariation
       ).departurePath(
         from: [fix, dmeLeg],
@@ -2150,7 +2125,7 @@ struct ProcedurePathGeneratorTests {
     let pathWithElev = try #require(
       ProcedurePathGenerator(
         climbProfile: climbProfile,
-        schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+        plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
         magneticVariation: magneticVariation
       ).departurePath(
         from: [fix, dmeLegWithElev],
@@ -2161,7 +2136,7 @@ struct ProcedurePathGeneratorTests {
     let pathNoElev = try #require(
       ProcedurePathGenerator(
         climbProfile: climbProfile,
-        schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+        plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
         magneticVariation: magneticVariation
       ).departurePath(
         from: [fix, dmeLegNoElev],
@@ -2192,7 +2167,7 @@ struct ProcedurePathGeneratorTests {
     )
     let result = ProcedurePathGenerator(
       climbProfile: climbProfile,
-      schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+      plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
       magneticVariation: magneticVariation
     ).departurePath(
       from: [fix],
@@ -2212,7 +2187,7 @@ struct ProcedurePathGeneratorTests {
     )
     let result = ProcedurePathGenerator(
       climbProfile: climbProfile,
-      schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+      plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
       magneticVariation: magneticVariation
     ).departurePath(
       from: [fix],
@@ -2251,7 +2226,7 @@ struct ProcedurePathGeneratorTests {
     let path = try #require(
       ProcedurePathGenerator(
         climbProfile: climbProfile,
-        schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+        plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
         magneticVariation: magneticVariation
       ).departurePath(
         from: [fix, dmeLeg],
@@ -2302,7 +2277,7 @@ struct ProcedurePathGeneratorTests {
     let windPath = try #require(
       ProcedurePathGenerator(
         climbProfile: windProfile,
-        schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+        plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
         magneticVariation: magneticVariation
       ).departurePath(
         from: [fix, dmeLeg],
@@ -2313,7 +2288,7 @@ struct ProcedurePathGeneratorTests {
     let noWindPath = try #require(
       ProcedurePathGenerator(
         climbProfile: noWindProfile,
-        schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+        plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
         magneticVariation: magneticVariation
       ).departurePath(
         from: [fix, dmeLeg],
@@ -2359,7 +2334,7 @@ struct ProcedurePathGeneratorTests {
     let path = try #require(
       ProcedurePathGenerator(
         climbProfile: climbProfile,
-        schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+        plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
         magneticVariation: magneticVariation
       ).departurePath(
         from: [initialFix, fdLeg],
@@ -2396,7 +2371,7 @@ struct ProcedurePathGeneratorTests {
     let path = try #require(
       ProcedurePathGenerator(
         climbProfile: climbProfile,
-        schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+        plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
         magneticVariation: magneticVariation
       ).departurePath(
         from: [initialFix, fcLeg],
@@ -2441,7 +2416,7 @@ struct ProcedurePathGeneratorTests {
     let windPath = try #require(
       ProcedurePathGenerator(
         climbProfile: windProfile,
-        schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+        plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
         magneticVariation: magneticVariation
       ).departurePath(
         from: [initialFix, fcLeg],
@@ -2452,7 +2427,7 @@ struct ProcedurePathGeneratorTests {
     let noWindPath = try #require(
       ProcedurePathGenerator(
         climbProfile: noWindProfile,
-        schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+        plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
         magneticVariation: magneticVariation
       ).departurePath(
         from: [initialFix, fcLeg],
@@ -2506,7 +2481,7 @@ struct ProcedurePathGeneratorTests {
     let path = try #require(
       ProcedurePathGenerator(
         climbProfile: climbProfile,
-        schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+        plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
         magneticVariation: magneticVariation
       ).departurePath(
         from: fixes,
@@ -2550,7 +2525,7 @@ struct ProcedurePathGeneratorTests {
     let path = try #require(
       ProcedurePathGenerator(
         climbProfile: climbProfile,
-        schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+        plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
         magneticVariation: magneticVariation
       ).departurePath(
         from: [fix, faFix],
@@ -2580,7 +2555,7 @@ struct ProcedurePathGeneratorTests {
     let path = try #require(
       ProcedurePathGenerator(
         climbProfile: climbProfile,
-        schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+        plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
         magneticVariation: magneticVariation
       ).departurePath(
         from: [fix],
@@ -2618,7 +2593,7 @@ struct ProcedurePathGeneratorTests {
     let windPath = try #require(
       ProcedurePathGenerator(
         climbProfile: windProfile,
-        schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+        plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
         magneticVariation: magneticVariation
       ).departurePath(
         from: [fix],
@@ -2629,7 +2604,7 @@ struct ProcedurePathGeneratorTests {
     let noWindPath = try #require(
       ProcedurePathGenerator(
         climbProfile: noWindProfile,
-        schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+        plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
         magneticVariation: magneticVariation
       ).departurePath(
         from: [fix],
@@ -2667,7 +2642,7 @@ struct ProcedurePathGeneratorTests {
     let path = try #require(
       ProcedurePathGenerator(
         climbProfile: climbProfile,
-        schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+        plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
         magneticVariation: magneticVariation
       ).departurePath(
         from: [fix, faFix],
@@ -2714,7 +2689,7 @@ struct ProcedurePathGeneratorTests {
     let path = try #require(
       ProcedurePathGenerator(
         climbProfile: climbProfile,
-        schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+        plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
         magneticVariation: magneticVariation
       ).departurePath(
         from: [fix, faFix],
@@ -2755,7 +2730,7 @@ struct ProcedurePathGeneratorTests {
     let singlePath = try #require(
       ProcedurePathGenerator(
         climbProfile: climbProfile,
-        schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+        plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
         magneticVariation: magneticVariation
       ).departurePath(
         from: [fix, faFix],
@@ -2768,12 +2743,12 @@ struct ProcedurePathGeneratorTests {
     let twoSegPath = try #require(
       ProcedurePathGenerator(
         climbProfile: climbProfile,
-        schedule: .init(segments: [
+        plan: .init(segments: [
           .init(
-            profile: .enroute(antiIce: false),
+            schedule: .enroute(antiIce: false),
             upperBound: .altitude(.init(value: 2000, unit: .feet))
           ),
-          .init(profile: .enroute(antiIce: false))
+          .init(schedule: .enroute(antiIce: false))
         ]),
         magneticVariation: magneticVariation
       ).departurePath(
@@ -2812,12 +2787,12 @@ struct ProcedurePathGeneratorTests {
     let path = try #require(
       ProcedurePathGenerator(
         climbProfile: climbProfile,
-        schedule: .init(segments: [
+        plan: .init(segments: [
           .init(
-            profile: .enroute(antiIce: false),
+            schedule: .enroute(antiIce: false),
             upperBound: .time(.init(value: 60, unit: .seconds))
           ),
-          .init(profile: .enroute(antiIce: false))
+          .init(schedule: .enroute(antiIce: false))
         ]),
         magneticVariation: magneticVariation
       ).departurePath(
@@ -2845,8 +2820,8 @@ struct ProcedurePathGeneratorTests {
   @Test
   func `heading path stops where the climb charts end`() throws {
     let generator = ProcedurePathGenerator(
-      climbProfile: Self.climbProfile(withFiguresThroughFt: 10000),
-      schedule: .init(segments: [.init(profile: .enroute(antiIce: false))]),
+      climbProfile: Helper.createTestClimbProfile(ceilingFt: 10000),
+      plan: .init(segments: [.init(schedule: .enroute(antiIce: false))]),
       magneticVariation: magneticVariation
     )
     func path(toFt targetAltitudeFt: Double) -> ProcedurePath? {

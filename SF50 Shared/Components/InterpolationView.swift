@@ -101,7 +101,7 @@ public struct InterpolationView<ValueType, Content: View>: View {
                 .font(.footnote)
             }
             .accessibilityElement(children: .combine)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(color(for: clamped) == .red ? .red : .secondary)
           } else {
             Text("Offscale low", bundle: .sharedFramework)
               .foregroundStyle(.secondary)

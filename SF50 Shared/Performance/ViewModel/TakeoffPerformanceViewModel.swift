@@ -2,7 +2,6 @@ public import Defaults
 public import Foundation
 public import MeasurementKit
 public import Observation
-import Sentry
 public import SwiftData
 
 /// View model for takeoff performance calculations.
@@ -37,9 +36,11 @@ public final class TakeoffPerformanceViewModel: BasePerformanceViewModel {
   public private(set) var takeoffClimbGradient: Value<Measurement<UnitSlope>>
   public private(set) var takeoffClimbRate: Value<Measurement<UnitSpeed>>
   public private(set) var takeoffReport: TakeoffReport?
-  public private(set) var notes: [PerformanceNote] = []
 
   // MARK: Computed Properties
+
+  /// What to say beside the figures.
+  public var notes: [ReportNote] { takeoffReport?.shownNotes ?? [] }
 
   public var NOTAMCount: Int {
     guard let notam, !notam.isEmpty else { return 0 }
@@ -80,8 +81,15 @@ public final class TakeoffPerformanceViewModel: BasePerformanceViewModel {
   public var availableTakeoffRun: Measurement<UnitLength>? {
     runway?.availableTakeoffRun(notamedBy: notam)
   }
+
+  /// What the total distance has to fit.
+  ///
+  /// Where there is no ground run to compare with the takeoff run available, the total distance has
+  /// to fit that as well, because the ground run is never longer.
   public var availableTakeoffDistance: Measurement<UnitLength>? {
-    runway?.availableTakeoffDistance(notamedBy: notam)
+    guard let distance = runway?.availableTakeoffDistance(notamedBy: notam) else { return nil }
+    guard takeoffRun.nominalOrClamped == nil, let availableTakeoffRun else { return distance }
+    return min(distance, availableTakeoffRun)
   }
 
   // MARK: Overrides
@@ -94,8 +102,6 @@ public final class TakeoffPerformanceViewModel: BasePerformanceViewModel {
 
   public init(
     container: ModelContainer,
-    calculationService: any PerformanceCalculationService = DefaultPerformanceCalculationService
-      .shared,
     notamLoader: (any NOTAMLoaderProtocol)? = nil
   ) {
     takeoffRun = .notAvailable
@@ -105,7 +111,6 @@ public final class TakeoffPerformanceViewModel: BasePerformanceViewModel {
 
     super.init(
       container: container,
-      calculationService: calculationService,
       notamLoader: notamLoader,
       defaultFlapSetting: .flaps50
     )
@@ -114,39 +119,11 @@ public final class TakeoffPerformanceViewModel: BasePerformanceViewModel {
   // MARK: Calculation
 
   override public func recalculate() {
-    guard let model else {
-      takeoffRun = .notAvailable
-      takeoffDistance = .notAvailable
-      takeoffClimbGradient = .notAvailable
-      takeoffClimbRate = .notAvailable
-      takeoffReport = nil
-      notes = []
-      return
-    }
-
-    do {
-      let safetyFactor = Defaults[.safetyFactorDry]
-      let report = try calculationService.calculateTakeoff(
-        for: model,
-        safetyFactor: safetyFactor
-      )
-      takeoffReport = report
-      takeoffRun = report.results.takeoffRun
-      takeoffDistance = report.results.takeoffDistance
-      takeoffClimbGradient = report.results.takeoffClimbGradient
-      takeoffClimbRate = report.results.takeoffClimbRate
-      notes = noteInputs.map { PerformanceNotes.takeoffNotes(for: report, inputs: $0) } ?? []
-    } catch {
-      SentrySDK.logger.error(
-        "Unexpected takeoff calculation error: \(error.localizedDescription)",
-        attributes: ["airport": airport?.locationID ?? "unknown"]
-      )
-      takeoffRun = .invalid
-      takeoffDistance = .invalid
-      takeoffClimbGradient = .invalid
-      takeoffClimbRate = .invalid
-      takeoffReport = nil
-      notes = []
-    }
+    let report = request(.takeoff).map(calculator.takeoff)
+    takeoffReport = report
+    takeoffRun = report?.results.takeoffRun.reading ?? .notAvailable
+    takeoffDistance = report?.results.takeoffDistance.reading ?? .notAvailable
+    takeoffClimbGradient = report?.results.takeoffClimbGradient.reading ?? .notAvailable
+    takeoffClimbRate = report?.results.takeoffClimbRate.reading ?? .notAvailable
   }
 }

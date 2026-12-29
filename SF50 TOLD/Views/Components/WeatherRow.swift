@@ -10,11 +10,14 @@ struct WeatherRow: View {
   @Environment(\.aircraft)
   private var aircraft
 
+  @Environment(\.operation)
+  private var operation
+
   @Environment(WeatherViewModel.self)
   private var weather
 
-  private var limitations: AircraftLimitations {
-    aircraft.limitations
+  private var temperatureLimits: ClosedRange<Measurement<UnitTemperature>> {
+    aircraft.limitations.temperatures(for: operation)
   }
 
   var body: some View {
@@ -41,8 +44,8 @@ struct WeatherRow: View {
       LoadedWeatherRow(
         conditions: weather.conditions,
         elevation: elevation,
-        minTemperature: limitations.minTemperature,
-        maxTemperature: limitations.maxTemperature
+        minTemperature: temperatureLimits.lowerBound,
+        maxTemperature: temperatureLimits.upperBound
       )
     }
   }

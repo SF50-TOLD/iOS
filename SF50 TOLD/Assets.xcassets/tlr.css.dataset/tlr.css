@@ -139,6 +139,20 @@ span.margin-negative {
     color: var(--color-invalid-text);
 }
 
+p.warning,
+p.note {
+    font-size: 0.875rem;
+    margin: 0.25rem 0;
+}
+
+p.warning {
+    color: var(--color-invalid-text);
+}
+
+p.note {
+    color: var(--color-na-text);
+}
+
 /* Accordion styles */
 .accordion-item .accordion-toggle {
     display: none;

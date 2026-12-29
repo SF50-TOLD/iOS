@@ -7,17 +7,17 @@ struct LandingAdjustmentsView: View {
 
   var body: some View {
     List {
-      if let report = performance.landingReport {
+      if let report = performance.landingReport, let request = performance.request(.landing) {
         BreakdownSection(
           title: String(localized: "Ground Run"),
-          breakdown: report.groundRunBreakdown,
-          total: report.results.landingRun,
+          distance: report.results.landingRun,
+          request: request,
           maximum: performance.availableLandingDistance
         )
         BreakdownSection(
           title: String(localized: "Total Distance"),
-          breakdown: report.distanceBreakdown,
-          total: report.results.landingDistance,
+          distance: report.results.landingDistance,
+          request: request,
           maximum: performance.availableLandingDistance
         )
       }

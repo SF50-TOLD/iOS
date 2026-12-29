@@ -56,6 +56,16 @@ digraph PerformanceCalculationPipeline {
             fillcolor="#e7f1ff"
             color="#4a90d9"
         ]
+        variant [
+            label="SF50Variant\n(generation, thrust schedule)"
+            fillcolor="#e7f1ff"
+            color="#4a90d9"
+        ]
+        policies [
+            label="PerformancePolicies\n(safety factors, VREF additive)"
+            fillcolor="#e7f1ff"
+            color="#4a90d9"
+        ]
         notam [
             label="NOTAMInput\n(contamination)"
             fillcolor="#e7f1ff"
@@ -63,9 +73,9 @@ digraph PerformanceCalculationPipeline {
         ]
     }
 
-    // --- Phase 2: Model Selection ---
-    subgraph cluster_factory {
-        label="Model Selection"
+    // --- Calculation ---
+    subgraph cluster_calculator {
+        label="PerformanceCalculator"
         labeljust=l
         labelloc=t
         fontname="SF Pro Display, Helvetica Neue, Arial"
@@ -76,80 +86,38 @@ digraph PerformanceCalculationPipeline {
         bgcolor="#ffffff08"
         margin=20
 
-        service [
-            label="DefaultPerformance-\nCalculationService\n(factory + orchestrator)"
-            fillcolor="#fff3cd"
-            color="#ffc107"
+        base [
+            label="Base value\n(AFM table or fitted equation)"
+            fillcolor="#d4edda"
+            color="#28a745"
         ]
-        model [
-            label="PerformanceModel\n(selected by aircraft type\nand model preference)"
-            fillcolor="#fff3cd"
-            color="#ffc107"
-        ]
-    }
 
-    // --- Phase 3: Model Computation ---
-    subgraph cluster_model {
-        label="Model Computation (BasePerformanceModel)"
-        labeljust=l
-        labelloc=t
-        fontname="SF Pro Display, Helvetica Neue, Arial"
-        fontsize=11
-        fontcolor="#6c757d"
-        style="rounded,dashed"
-        color="#dee2e6"
-        bgcolor="#ffffff08"
-        margin=20
+        shares [
+            label="Wind, slope and surface\n(shares of the base value,\nadded together)"
+            fillcolor="#d4edda"
+            color="#28a745"
+        ]
 
-        basevalue [
-            label="baseValue(for:)\n(regression equations\nor table interpolation)"
+        contamination [
+            label="Contamination\n(read for the corrected dry run)"
             fillcolor="#d4edda"
             color="#28a745"
         ]
-        generator [
-            label="PerformanceAdjustment-\nGenerator\n(determines applicable\nadjustments)"
-            fillcolor="#d4edda"
-            color="#28a745"
-        ]
-        apply [
-            label="applyAdjustment()\ncontamination > wind >\ngradient > surface"
-            fillcolor="#d4edda"
-            color="#28a745"
-        ]
-        modelout [
-            label="(Value, DistanceBreakdown)\n(adjusted distance\nwith audit trail)"
-            fillcolor="#d4edda"
-            color="#28a745"
-            style="rounded,filled,bold"
-        ]
-    }
-
-    // --- Phase 4: Service-Level Adjustments ---
-    subgraph cluster_service {
-        label="Operational Adjustments (Service Layer)"
-        labeljust=l
-        labelloc=t
-        fontname="SF Pro Display, Helvetica Neue, Arial"
-        fontsize=11
-        fontcolor="#6c757d"
-        style="rounded,dashed"
-        color="#dee2e6"
-        bgcolor="#ffffff08"
-        margin=20
 
         vref [
-            label="VREF Additive\n(AC 91-79B Sec. 5.2.2)"
+            label="VREF additive\n(landing)"
             fillcolor="#e8daef"
             color="#8e44ad"
         ]
+
         safety [
-            label="Safety Factor\n(user-configured margin)"
+            label="Safety factor\n(dry or contaminated)"
             fillcolor="#e8daef"
             color="#8e44ad"
         ]
     }
 
-    // --- Phase 5: Output ---
+    // --- Output ---
     subgraph cluster_output {
         label="Output"
         labeljust=l
@@ -163,29 +131,31 @@ digraph PerformanceCalculationPipeline {
         margin=20
 
         report [
-            label="TakeoffReport /\nLandingReport"
+            label="TakeoffReport /\nLandingReport\n(figures, breakdowns, notes)"
             fillcolor="#f8d7da"
             color="#dc3545"
             style="rounded,filled,bold"
         ]
+
+        reading [
+            label="ReportFigure.reading\nPerformanceNote.preferredDescription"
+            fillcolor="#fff3cd"
+            color="#ffc107"
+        ]
     }
 
     // Connections
-    conditions -> service
-    configuration -> service
-    runway -> service
-    notam -> service
+    variant -> base
+    conditions -> base
+    configuration -> base
+    runway -> base
+    notam -> base
+    policies -> base
 
-    service -> model [xlabel="createPerformanceModel()"]
-
-    model -> basevalue
-    model -> generator
-    basevalue -> apply
-    generator -> apply
-    apply -> modelout
-
-    modelout -> vref
+    base -> shares
+    shares -> contamination
+    contamination -> vref
     vref -> safety
-
     safety -> report
+    report -> reading
 }

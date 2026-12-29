@@ -44,6 +44,10 @@ class LandingReportTemplate: BaseReportTemplate<
     performance.isValid
   }
 
+  override func notes(of performance: LandingRunwayPerformance) -> [ReportNote] {
+    performance.notes
+  }
+
   override func textTitle() -> String {
     "LANDING REPORT"
   }
@@ -52,13 +56,9 @@ class LandingReportTemplate: BaseReportTemplate<
     [
       "PLW \(whole(input.weight.converted(to: weightUnit).value))"
         + " BEW \(whole(input.emptyWeight.converted(to: weightUnit).value))"
-        + " FLAPS \(textFlapSetting(input.flapSetting))"
-        + " SF \(decimal(input.safetyFactor, places: 2))",
-      "VREF ADD "
-        + whole(
-          Measurement(value: input.VREFAdditiveKts, unit: UnitSpeed.knots)
-            .converted(to: speedUnit).value
-        )
+        + " FLAPS \(textFlapSetting(input.flapSetting))",
+      "VREF ADD \(whole(input.policies.VREFAdditive.converted(to: speedUnit).value)) "
+        + textSafetyFactors()
     ]
   }
 
@@ -128,10 +128,9 @@ class LandingReportTemplate: BaseReportTemplate<
           Td(input.airport.locationID)
           Td(input.runway.name)
           Td(
-            (input.conditions.temperature ?? standardTemperature).converted(to: temperatureUnit)
-              .formatted(
-                .temperature
-              )
+            input.conditions.temperature(at: input.airport.elevation)
+              .converted(to: temperatureUnit)
+              .formatted(.temperature)
           )
           Td(
             format(windDirection: input.conditions.windDirection, speed: input.conditions.windSpeed)

@@ -66,7 +66,7 @@ struct WindBarbLayer: ChartContent {
 
   /// The lowest altitude the winds aloft forecast actually reports at, in feet MSL.
   private var lowestReportedFt: Double? {
-    climbProfile.dataPoints.first?.altitudeFt
+    climbProfile.levels.first?.altitude.converted(to: .feet).value
   }
 
   /// The altitudes barbs are taken at, spread evenly across the visible band.
@@ -86,8 +86,9 @@ struct WindBarbLayer: ChartContent {
     let columnStep = maxDistanceNM / Double(Self.columns + 1)
 
     return altitudeGrid.flatMap { altitudeFt -> [Position] in
-      guard let directionDeg = climbProfile.windDirection(at: altitudeFt),
-        let speedKts = climbProfile.windSpeed(at: altitudeFt)
+      let altitude = Measurement(value: altitudeFt, unit: UnitLength.feet)
+      guard let windDirection = climbProfile.windDirection(at: altitude),
+        let windSpeed = climbProfile.windSpeed(at: altitude)
       else { return [] }
 
       return (1...Self.columns).compactMap { column in
@@ -98,8 +99,8 @@ struct WindBarbLayer: ChartContent {
           distanceNM: distanceNM,
           altitudeFt: altitudeFt,
           component: alongTrackComponent(
-            windDirection: .init(value: directionDeg, unit: .degrees),
-            windSpeed: .init(value: speedKts, unit: .knots),
+            windDirection: windDirection,
+            windSpeed: windSpeed,
             atDistanceNM: distanceNM
           ),
           isExtrapolated: altitudeFt < (lowestReportedFt ?? -.infinity)

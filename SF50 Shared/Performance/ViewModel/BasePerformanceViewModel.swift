@@ -12,7 +12,7 @@ public import SwiftData
 /// performance calculations, including:
 ///
 /// - Input observation (airport, runway, weight, conditions)
-/// - Model initialization based on user settings
+/// - The request and calculator a calculation needs, from the inputs and the user's settings
 /// - NOTAM fetching and caching
 /// - Automatic recalculation when inputs change
 ///
@@ -50,24 +50,20 @@ open class BasePerformanceViewModel: WithIdentifiableError {
 
   private var notamStore: NOTAMStore { .init(context: container.mainContext) }
   private let notamLoader: any NOTAMLoaderProtocol
-  internal var model: (any PerformanceModel)?
   private var cancellables: Set<Task<Void, Never>> = []
   private var notamObservationTask: Task<Void, Never>?
   private var notamReadingTask: Task<Void, Never>?
-  internal let calculationService: any PerformanceCalculationService
 
   // MARK: - Inputs (to be overridden or used by subclasses)
 
   public var flapSetting: FlapSetting {
     didSet {
-      model = initializeModel()
       Task { recalculate() }
     }
   }
 
   public private(set) var weight: Measurement<UnitMass> {
     didSet {
-      model = initializeModel()
       Task { recalculate() }
     }
   }
@@ -78,7 +74,6 @@ open class BasePerformanceViewModel: WithIdentifiableError {
     didSet {
       notam = runway.flatMap { notamStore.upsert(for: $0) }
       notamProposal = nil
-      model = initializeModel()
       Task { recalculate() }
 
       // Set up observation for NOTAM changes on this runway
@@ -98,7 +93,6 @@ open class BasePerformanceViewModel: WithIdentifiableError {
 
   public var conditions: Conditions {
     didSet {
-      model = initializeModel()
       Task { recalculate() }
     }
   }
@@ -121,28 +115,22 @@ open class BasePerformanceViewModel: WithIdentifiableError {
 
   // MARK: - Computed Properties
 
-  internal var configuration: Configuration {
-    .init(weight: weight, flapSetting: flapSetting.performanceFlapSetting)
-  }
+  /// The calculator for the airplane, model and policies in Settings.
+  internal var calculator: PerformanceCalculator { Defaults.Keys.performanceCalculator }
 
-  /// The selected runway as the performance models take it, or `nil` until one is selected.
-  internal var runwayInput: RunwayInput? {
-    guard let runway, let airport else { return nil }
-    return RunwayInput(from: runway, airport: airport, notam: notam)
-  }
-
-  /// What the notes for the current calculation are checked against, or `nil` until a runway is
-  /// selected.
-  internal var noteInputs: PerformanceNoteInputs? {
-    guard let runwayInput else { return nil }
-    return .init(
-      settings: Defaults.Keys.performanceSettings,
-      configuration: configuration,
-      runway: runwayInput,
-      conditions: conditions,
+  private var configuration: Configuration {
+    .init(
+      weight: weight,
+      flapSetting: flapSetting,
       zeroFuelWeight: Defaults[.emptyWeight] + Defaults[.payload],
       fuel: Defaults[fuelDefaultsKey]
     )
+  }
+
+  /// The selected runway as the performance models take it, or `nil` until one is selected.
+  private var runwayInput: RunwayInput? {
+    guard let runway, let airport else { return nil }
+    return RunwayInput(from: runway, airport: airport, notam: notam)
   }
 
   // MARK: - Abstract Properties (must be overridden)
@@ -166,23 +154,18 @@ open class BasePerformanceViewModel: WithIdentifiableError {
 
   public init(
     container: ModelContainer,
-    calculationService: any PerformanceCalculationService = DefaultPerformanceCalculationService
-      .shared,
     notamLoader: (any NOTAMLoaderProtocol)? = nil,
     defaultFlapSetting: FlapSetting
   ) {
     self.container = container
-    self.calculationService = calculationService
     self.notamLoader = notamLoader ?? NOTAMLoader.shared
 
     // temporary values, overwritten by recalculate()
-    model = nil
     flapSetting = defaultFlapSetting
     weight = .init(value: 3550, unit: .pounds)
     runway = nil
     conditions = .init()
 
-    model = initializeModel()
     Task { recalculate() }
 
     setupObservation()
@@ -279,7 +262,6 @@ open class BasePerformanceViewModel: WithIdentifiableError {
         ) {
           if Task.isCancelled { break }
           guard let self else { return }
-          model = initializeModel()
           recalculate()
         }
       }
@@ -375,7 +357,6 @@ open class BasePerformanceViewModel: WithIdentifiableError {
           isFirstEmission = false
           continue
         }
-        model = initializeModel()
         recalculate()
       }
     }
@@ -476,21 +457,12 @@ open class BasePerformanceViewModel: WithIdentifiableError {
     }
   }
 
-  // MARK: - Model Initialization
+  // MARK: - Calculation
 
-  internal func initializeModel() -> (any PerformanceModel)? {
-    guard let runwayInput else { return nil }
-
-    do {
-      return try PerformanceCalculator(settings: Defaults.Keys.performanceSettings).model(
-        conditions: conditions,
-        configuration: configuration,
-        runway: runwayInput
-      )
-    } catch {
-      SentrySDK.capture(error: error)
-      self.error = error
-      return nil
+  /// The takeoff or landing the inputs describe, or `nil` until a runway is selected.
+  public func request(_ operation: Operation) -> RunwayRequest? {
+    runwayInput.map {
+      .init(operation, on: $0, conditions: conditions, configuration: configuration)
     }
   }
 

@@ -21,7 +21,7 @@ import SF50_Shared
 ///
 /// ```swift
 /// let reportData = TakeoffReportData(input: input, scenarios: scenarios)
-/// let output = try reportData.generate()
+/// let output = reportData.generate()
 /// ```
 ///
 /// ## See Also
@@ -32,20 +32,12 @@ class BaseReportData<PerformanceType, ScenarioType> {
   /// Input configuration for the report.
   let input: PerformanceInput
 
-  /// Service that turns a performance model into a report.
-  let performance: DefaultPerformanceCalculationService
-
-  /// Calculator carrying the report's model choice, aircraft type and VREF additive.
-  ///
-  /// It carries no safety factors of its own: every calculation passes the report's single
-  /// ``PerformanceInput/safetyFactor``.
+  /// Calculator carrying the report's model choice, aircraft, safety factors and VREF additive.
   var calculator: PerformanceCalculator {
     .init(
-      settings: .init(
-        aircraft: input.aircraft,
-        modelKind: input.useRegressionModel ? .regression : .tabular,
-        VREFAdditive: .init(value: input.VREFAdditiveKts, unit: .knots)
-      )
+      input.aircraft,
+      policies: input.policies,
+      useRegressionModel: input.useRegressionModel
     )
   }
 
@@ -58,16 +50,13 @@ class BaseReportData<PerformanceType, ScenarioType> {
    * - Parameters:
    *   - input: Performance calculation inputs.
    *   - scenarios: What-if scenarios to calculate.
-   *   - performance: Calculation service (defaults to shared instance).
    */
   init(
     input: PerformanceInput,
-    scenarios: [PerformanceScenario],
-    performance: DefaultPerformanceCalculationService = .shared
+    scenarios: [PerformanceScenario]
   ) {
     self.input = input
     self.scenarios = scenarios
-    self.performance = performance
   }
 
   // MARK: - Template Methods (to be overridden)
@@ -79,12 +68,12 @@ class BaseReportData<PerformanceType, ScenarioType> {
     for _: RunwayInput,
     conditions _: Conditions,
     config _: Configuration
-  ) throws -> PerformanceType {
+  ) -> PerformanceType {
     fatalError("Subclasses must override calculatePerformance(for:conditions:config:)")
   }
 
   /// Searches for the maximum weight and what limits it for a runway. Override in subclass.
-  func determineMaxWeight(runway _: RunwayInput) throws -> LimitSearchResult<UnitMass> {
+  func determineMaxWeight(runway _: RunwayInput) -> LimitSearchResult<UnitMass> {
     fatalError("Subclasses must override determineMaxWeight(runway:)")
   }
 
@@ -93,36 +82,51 @@ class BaseReportData<PerformanceType, ScenarioType> {
     fatalError("Subclasses must override createScenario(name:runways:)")
   }
 
+  /// Whether a runway's lengths in a configuration are for conditions the AFM doesn't cover.
+  /// Override in subclass.
+  func lengthsAreOffscale(runway _: RunwayInput, config _: Configuration) -> Bool {
+    fatalError("Subclasses must override lengthsAreOffscale(runway:config:)")
+  }
+
   // swiftlint:enable unavailable_function
 
   // MARK: - Common Implementation
 
   /// Generates complete report output with runway info and all scenarios.
-  func generate() throws -> ReportOutput<ScenarioType> {
-    let runways = try generateRunwayInfo()
-    let scenarios = try generateScenarios()
+  func generate() -> ReportOutput<ScenarioType> {
+    let runways = generateRunwayInfo()
+    let scenarios = generateScenarios()
 
     return .init(runwayInfo: runways, scenarios: scenarios)
   }
 
   /// Generates max weight analysis for all runways.
-  func generateRunwayInfo() throws -> [RunwayInput: RunwayInfo] {
-    try input.airport.runways.sorted().reduce(into: [:]) { dict, runway in
-      let result = try determineMaxWeight(runway: runway)
+  func generateRunwayInfo() -> [RunwayInput: RunwayInfo] {
+    input.airport.runways.sorted().reduce(into: [:]) { dict, runway in
+      let result = determineMaxWeight(runway: runway)
 
       dict[runway] = .init(
         maxWeight: result.limit,
         limitingFactor: .init(result.bindingConstraint),
-        limitIsOffscale: result.reliesOnOffscaleData,
+        limitIsOffscale: isOffscale(result, runway: runway),
         contamination: runway.notam?.contamination
       )
     }
   }
 
+  /// Whether a maximum weight rests on lengths for conditions the AFM doesn't cover.
+  private func isOffscale(_ result: LimitSearchResult<UnitMass>, runway: RunwayInput) -> Bool {
+    guard result.reliesOnOffscaleData, let limit = result.limit else { return false }
+    return lengthsAreOffscale(
+      runway: runway,
+      config: .init(weight: limit, flapSetting: input.configuration.flapSetting)
+    )
+  }
+
   /// Generates performance calculations for all scenarios.
-  func generateScenarios() throws -> [ScenarioType] {
-    try scenarios.map { scenarioDef in
-      let runways = try calculatePerformanceForAllRunways(scenario: scenarioDef)
+  func generateScenarios() -> [ScenarioType] {
+    scenarios.map { scenarioDef in
+      let runways = calculatePerformanceForAllRunways(scenario: scenarioDef)
       return createScenario(name: scenarioDef.name, runways: runways)
     }
   }
@@ -130,8 +134,8 @@ class BaseReportData<PerformanceType, ScenarioType> {
   /// Calculates performance for all runways under a given scenario.
   func calculatePerformanceForAllRunways(
     scenario: PerformanceScenario
-  ) throws -> [RunwayInput: PerformanceType] {
-    try input.airport.runways.reduce(into: [:]) { runways, runway in
+  ) -> [RunwayInput: PerformanceType] {
+    input.airport.runways.reduce(into: [:]) { runways, runway in
       // Apply scenario adjustments for this specific runway
       let (conditions, config, adjustedRunway) = scenario.apply(
         baseConditions: input.conditions,
@@ -139,7 +143,7 @@ class BaseReportData<PerformanceType, ScenarioType> {
         runway: runway
       )
 
-      let performance = try calculatePerformance(
+      let performance = calculatePerformance(
         for: adjustedRunway,
         conditions: conditions,
         config: config

@@ -87,6 +87,9 @@ extension BaseReportTemplate {
           )
         }
       )
+      lines += notesByRunway(performances).flatMap { runways, note in
+        wrapped("RWY \(runways.joined(separator: " ")): \(note.preferredDescription)")
+      }
     }
 
     lines.append("")
@@ -112,7 +115,7 @@ extension BaseReportTemplate {
   /// comma inside a number is one more thing to misread.
   private func conditionsLine() -> String {
     let
-      temperature = (input.conditions.temperature ?? standardTemperature)
+      temperature = input.conditions.temperature(at: input.airport.elevation)
         .converted(to: temperatureUnit),
       pressure = (input.conditions.seaLevelPressure ?? standardSeaLevelPressure)
         .converted(to: pressureUnit)
@@ -162,6 +165,17 @@ extension BaseReportTemplate {
       leading = stars / 2
     return String(repeating: "*", count: leading) + text
       + String(repeating: "*", count: stars - leading)
+  }
+
+  /// A sentence as lines no longer than the banners.
+  private func wrapped(_ sentence: String) -> [String] {
+    teletype(sentence).split(separator: " ").reduce(into: [String]()) { lines, word in
+      if let line = lines.last, line.count + 1 + word.count <= reportWidth {
+        lines[lines.count - 1] = "\(line) \(word)"
+      } else {
+        lines.append(String(word))
+      }
+    }
   }
 
   private func table(
@@ -225,13 +239,18 @@ extension BaseReportTemplate {
 
   /// The aircraft model as a fixed code. The app's own name is translated, and this is not.
   func textModel() -> String {
-    guard case .sf50(let variant) = input.aircraft else { return "SF50" }
-    return switch variant {
+    switch input.aircraft {
       case .g1: "SF50 G1"
       case .g2: "SF50 G2"
       case .g2Plus: "SF50 G2+"
       case .g3: "SF50 G3"
     }
+  }
+
+  /// The safety factors, by the runway condition each is applied to.
+  func textSafetyFactors() -> String {
+    "SF DRY \(decimal(input.policies.safetyFactorDry, places: 2))"
+      + " CONTAM \(decimal(input.policies.safetyFactorContaminated, places: 2))"
   }
 
   /// Weight limits as the codes a runway analysis uses: FL field length, O obstacle, C climb.

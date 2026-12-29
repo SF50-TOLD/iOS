@@ -22,7 +22,7 @@ struct TakeoffLoadoutView: View {
   @Default(.fuelVolumeUnit)
   private var fuelVolumeUnit
 
-  private var limitations: AircraftLimitations {
+  private var limitations: SF50Limitations {
     aircraft.limitations
   }
 

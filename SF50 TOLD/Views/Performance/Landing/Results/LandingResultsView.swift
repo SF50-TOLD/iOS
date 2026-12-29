@@ -6,7 +6,7 @@ struct LandingResultsView: View {
   private var performance
 
   private var adjustmentsLabel: String {
-    if performance.notes.contains(where: { $0.severity == .warning }) {
+    if performance.notes.contains(where: \.isCaution) {
       return String(localized: "Adjustments and Operational Warnings…")
     }
     if !performance.notes.isEmpty {
@@ -22,6 +22,7 @@ struct LandingResultsView: View {
       LandingGroundRunView()
       LandingDistanceView()
       GoAroundClimbGradientView()
+      FigureNotesView(notes: performance.notes)
     }
 
     if performance.landingReport != nil {
@@ -32,9 +33,9 @@ struct LandingResultsView: View {
           Text(adjustmentsLabel)
         }
         .accessibilityIdentifier("landingAdjustmentsLink")
-        .badge(performance.notes.count)
+        .badge(performance.notes.count(where: \.isCounted))
         .badgeProminence(
-          performance.notes.contains { $0.severity == .warning } ? .increased : .standard
+          performance.notes.contains(where: \.isCaution) ? .increased : .standard
         )
       }
     }

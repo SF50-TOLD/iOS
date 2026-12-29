@@ -7,17 +7,17 @@ struct TakeoffAdjustmentsView: View {
 
   var body: some View {
     List {
-      if let report = performance.takeoffReport {
+      if let report = performance.takeoffReport, let request = performance.request(.takeoff) {
         BreakdownSection(
           title: String(localized: "Ground Run"),
-          breakdown: report.groundRunBreakdown,
-          total: report.results.takeoffRun,
+          distance: report.results.takeoffRun,
+          request: request,
           maximum: performance.availableTakeoffRun
         )
         BreakdownSection(
           title: String(localized: "Total Distance"),
-          breakdown: report.distanceBreakdown,
-          total: report.results.takeoffDistance,
+          distance: report.results.takeoffDistance,
+          request: request,
           maximum: performance.availableTakeoffDistance
         )
       }

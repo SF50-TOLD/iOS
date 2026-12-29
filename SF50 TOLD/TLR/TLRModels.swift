@@ -26,20 +26,17 @@ struct PerformanceInput {
   /// Flap setting for takeoff or landing.
   let flapSetting: FlapSetting
 
-  /// Safety factor multiplier for distances (e.g., 1.15 for 15%).
-  let safetyFactor: Double
+  /// What the pilot adds to the AFM's figures: the safety factors and the VREF additive.
+  let policies: PerformancePolicies
 
   /// Whether to use regression model vs tabular model.
   let useRegressionModel: Bool
 
   /// Aircraft type (G1, G2, G2+, or G3).
-  let aircraft: Aircraft
+  let aircraft: SF50Variant
 
   /// Aircraft empty weight for max weight calculations.
   let emptyWeight: Measurement<UnitMass>
-
-  /// VREF additive in knots for AC 91-79B section 5.2.2 distance adjustment.
-  let VREFAdditiveKts: Double
 
   /// Date/time for the planned operation.
   let date: Date
@@ -54,7 +51,7 @@ struct PerformanceInput {
 
   /// Configuration object for performance model calculations.
   var configuration: Configuration {
-    Configuration(weight: weight, flapSetting: flapSetting.performanceFlapSetting)
+    Configuration(weight: weight, flapSetting: flapSetting)
   }
 
   init(
@@ -63,11 +60,10 @@ struct PerformanceInput {
     conditions: Conditions,
     weight: Measurement<UnitMass>,
     flapSetting: FlapSetting,
-    safetyFactor: Double,
+    policies: PerformancePolicies = .init(),
     useRegressionModel: Bool,
-    aircraft: Aircraft,
+    aircraft: SF50Variant,
     emptyWeight: Measurement<UnitMass>,
-    VREFAdditiveKts: Double = 0,
     date: Date
   ) {
     self.airport = airport
@@ -75,11 +71,10 @@ struct PerformanceInput {
     self.conditions = conditions
     self.weight = weight
     self.flapSetting = flapSetting
-    self.safetyFactor = safetyFactor
+    self.policies = policies
     self.useRegressionModel = useRegressionModel
     self.aircraft = aircraft
     self.emptyWeight = emptyWeight
-    self.VREFAdditiveKts = VREFAdditiveKts
     self.date = date
   }
 }
@@ -110,16 +105,17 @@ enum LimitingFactor: String, Codable, Sendable {
   case temperature = "TEMP"
 
   /// The factor a limit search's binding constraint is reported as.
-  init(_ constraint: BindingConstraint) {
-    switch constraint {
-      case .fieldLength: self = .field
-      case .obstacleClearance: self = .obstacle
-      case .goAroundClimbGradient: self = .climb
-      case .AFMData, .structuralLimit: self = .AFM
-      case .windLimit: self = .wind
-      case .elevationLimit: self = .elevation
-      case .temperatureLimit: self = .temperature
-    }
+  init(_ constraint: BindingConstraint?) {
+    self =
+      switch constraint {
+        case .fieldLength, .accelerateStop: .field
+        case .obstacleClearance: .obstacle
+        case .goAroundClimbGradient, .climbLimitWeight: .climb
+        case .windLimit: .wind
+        case .elevationLimit: .elevation
+        case .temperatureLimit: .temperature
+        default: .AFM
+      }
   }
 }
 
@@ -129,7 +125,7 @@ enum LimitingFactor: String, Codable, Sendable {
 /// configuration settings.
 struct AircraftInfo {
   /// The aircraft (G1, G2, G2+, or G3).
-  let aircraft: Aircraft
+  let aircraft: SF50Variant
 
   /// Basic empty weight used for max weight calculations.
   let emptyWeight: Measurement<UnitMass>
@@ -187,6 +183,9 @@ struct TakeoffRunwayPerformance {
 
   /// Whether takeoff is valid (positive margin and meets requirements).
   let isValid: Bool
+
+  /// What to print under the figures.
+  let notes: [ReportNote]
 }
 
 /// A named scenario containing takeoff performance for all runways.
@@ -219,6 +218,9 @@ struct LandingRunwayPerformance {
 
   /// Whether landing is valid (positive margin and meets requirements).
   let isValid: Bool
+
+  /// What to print under the figures.
+  let notes: [ReportNote]
 }
 
 /// A named scenario containing landing performance for all runways.
