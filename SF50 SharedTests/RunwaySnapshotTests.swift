@@ -9,7 +9,10 @@ import Testing
 @Suite
 struct `Runway Snapshot Distances` {
   /// 5,000 ft of pavement with a 1,000 ft clearway: TORA 5,000, TODA 6,000.
-  private static func runwayWithClearway() -> Runway {
+  private static func runwayWithClearway(
+    landingDistance: Measurement<UnitLength>? = .init(value: 4800, unit: .feet),
+    displacedThresholdDistance: Measurement<UnitLength>? = nil
+  ) -> Runway {
     let airport = Airport(
       recordID: "TEST",
       locationID: "TEST",
@@ -30,8 +33,9 @@ struct `Runway Snapshot Distances` {
       length: .init(value: 5000, unit: .feet),
       takeoffRun: .init(value: 5000, unit: .feet),
       takeoffDistance: .init(value: 6000, unit: .feet),
-      landingDistance: .init(value: 4800, unit: .feet),
+      landingDistance: landingDistance,
       surfaceType: .paved,
+      displacedThresholdDistance: displacedThresholdDistance,
       airport: airport
     )
   }
@@ -70,5 +74,18 @@ struct `Runway Snapshot Distances` {
     let snapshot = RunwaySnapshot(from: Self.runwayWithClearway(), notam: nil)
 
     #expect(snapshot.availableRun(for: .landing) == snapshot.availableDistance(for: .landing))
+  }
+
+  @Test
+  func `a displaced threshold shortens the landing distance when none is declared`() {
+    let runway = Self.runwayWithClearway(
+      landingDistance: nil,
+      displacedThresholdDistance: .init(value: 1000, unit: .feet)
+    )
+    let input = RunwayInput(from: runway, airport: runway.airport, notam: nil)
+
+    #expect(Self.feet(runway.availableLandingDistance(notamedBy: nil)) == 4000)
+    #expect(Self.feet(input.availableLandingDistance) == 4000)
+    #expect(Self.feet(runway.availableTakeoffRun(notamedBy: nil)) == 5000)
   }
 }

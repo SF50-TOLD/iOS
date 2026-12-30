@@ -153,8 +153,17 @@ public final class Runway {
   /// Returns declared TODA, or total length if TODA is not declared
   public var takeoffDistanceOrLength: Measurement<UnitLength> { takeoffDistance ?? length }
 
-  /// Returns declared LDA, or total length if LDA is not declared
-  public var landingDistanceOrLength: Measurement<UnitLength> { landingDistance ?? length }
+  /// Returns declared LDA, or the length beyond any displaced threshold if LDA is not declared
+  public var landingDistanceOrLength: Measurement<UnitLength> {
+    landingDistance ?? lengthBeyondDisplacedThreshold
+  }
+
+  /// The runway a landing can use: the pavement before a displaced threshold is not available. A
+  /// displacement as long as the runway is taken to be a mistake in the data.
+  private var lengthBeyondDisplacedThreshold: Measurement<UnitLength> {
+    guard let displacedThresholdDistance, displacedThresholdDistance < length else { return length }
+    return length - displacedThresholdDistance
+  }
 
   /// Runway magnetic heading, calculated from true heading and airport magnetic variation
   public var magneticHeading: Measurement<UnitAngle> {
@@ -203,7 +212,7 @@ public final class Runway {
    *   - length: Total runway length.
    *   - takeoffRun: Declared TORA, or `nil` to use full length.
    *   - takeoffDistance: Declared TODA, or `nil` to use full length.
-   *   - landingDistance: Declared LDA, or `nil` to use full length.
+   *   - landingDistance: Declared LDA, or `nil` to use the length beyond any displaced threshold.
    *   - width: Runway width, or `nil` if not available.
    *   - surfaceType: Runway surface type (.paved, .grooved, .pfc, or .turf).
    *   - thresholdCoordinate: Threshold location, or `nil` if not available.
