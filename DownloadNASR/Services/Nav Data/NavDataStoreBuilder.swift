@@ -14,6 +14,9 @@ import SwiftData
 /// It is written through `NavDataStoreWriter`, the same code the app's own import
 /// path runs, so the store this produces and the store the app would have built are the same store.
 struct NavDataStoreBuilder {
+  /// How long to wait for SwiftData to finish closing the store it wrote, in milliseconds.
+  private static let lockTimeout = 60_000
+
   private let logger: Logger
 
   /// Creates a builder logging to `logger`.
@@ -115,7 +118,11 @@ struct NavDataStoreBuilder {
 
     let process = Process()
     process.executableURL = URL(filePath: "/usr/bin/sqlite3")
-    process.arguments = [source.path, "VACUUM INTO '\(destination.path)';"]
+    process.arguments = [
+      "-cmd", ".timeout \(Self.lockTimeout)",
+      source.path,
+      "VACUUM INTO '\(destination.path)';"
+    ]
     try process.run()
     process.waitUntilExit()
 
