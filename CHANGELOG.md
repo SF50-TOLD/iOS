@@ -30,6 +30,9 @@ changed in the cockpit rather than what changed in the code.
   maximum weights in reports can be lower. With Regression, a slope the other
   way now makes it shorter. The AFM corrects only the ground run for slope, so a
   note under the figures says that this part is an estimate.
+- Where a runway has a displaced threshold and no published landing distance,
+  the landing distance available is the runway beyond the threshold. It was the
+  full length of the runway.
 - Climb profiles read the AFM’s climb charts at pressure altitude, where they
   used true altitude. With a low altimeter setting the climb is shallower than
   before, and with a high one it’s steeper: about 4% at 29.2 or 30.6 inHg.

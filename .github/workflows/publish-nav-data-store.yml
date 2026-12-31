@@ -9,8 +9,9 @@ name: Publish Nav Data Store
 # it. Generation stays where it is, on Linux, in the NavDataDistribution repository — SwiftData does
 # not exist there, which is the whole reason this job runs on macOS.
 #
-# Idempotent: a cycle whose manifest is already published is skipped, so running daily costs a couple
-# of HTTP requests until there is something new to do.
+# Idempotent: a cycle whose manifest is newer than its dataset is skipped, so running daily costs a
+# couple of HTTP requests until there is something new to do. A dataset can be replaced within its
+# cycle, when a source that was missing from it publishes.
 
 on:
   schedule:
@@ -59,7 +60,14 @@ jobs:
           fi
           echo "Newest released cycle: $cycle"
 
-          if curl -sfI "${PUBLIC_URL%/}/navdata/$cycle.json" > /dev/null; then
+          dataset_updated="$(gh release view "$cycle" --repo SF50-TOLD/NavDataDistribution \
+            --json assets -q ".assets[] | select(.name == \"$cycle.plist.lzma\").updatedAt")"
+          manifest_updated="$(curl -sfI "${PUBLIC_URL%/}/navdata/$cycle.json" \
+            | tr -d '\r' | sed -n 's/^[Ll]ast-[Mm]odified: //p' || true)"
+
+          if [[ -n "$manifest_updated" ]] &&
+            (( $(date -jf '%a, %d %b %Y %T %Z' "$manifest_updated" +%s) >=
+               $(date -juf '%Y-%m-%dT%H:%M:%SZ' "$dataset_updated" +%s) )); then
             echo "Cycle $cycle is already published; nothing to do."
             echo "skip=true" >> "$GITHUB_OUTPUT"
           else

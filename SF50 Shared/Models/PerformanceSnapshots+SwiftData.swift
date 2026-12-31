@@ -32,7 +32,7 @@ extension RunwayInput {
       length: runway.length,
       takeoffRun: runway.takeoffRun,
       takeoffDistance: runway.takeoffDistance,
-      landingDistance: runway.landingDistance,
+      landingDistance: runway.landingDistanceOrLength,
       surfaceType: runway.surfaceType,
       recordedSurfaceType: runway.recordedSurfaceType,
       hasKnownGradient: runway.gradient != nil || runway.reciprocal != nil,
